@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who Decides Prototypes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: one case file column, a tab strip on top, a prototype note beside the working sheet */
+  --bg: #e9ecef;
+  --paper: #fbfcfd;
+  --ink: #16202b;
+  --muted: #5b6876;
+  --line: #cdd4db;
+  --stamp: #b3261e;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141a; --paper: #171f29; --ink: #e6ebf0; --muted: #96a3b1; --line: #2d3945; --stamp: #ff7466;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141a; --paper: #171f29; --ink: #e6ebf0; --muted: #96a3b1; --line: #2d3945; --stamp: #ff7466;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 17px; line-height: 1.55;
+  padding: 28px 16px 64px;
+}
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 600; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 62ch; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
+nav a {
+  font-family: var(--font-mono); font-size: 13px; text-decoration: none; color: var(--ink);
+  border: 1px solid var(--line); background: transparent; padding: 8px 12px; border-radius: 2px;
+}
+nav a[aria-current="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+@media (max-width: 780px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.sheet {
+  background: var(--paper); border: 1px solid var(--line); border-top: 4px solid var(--ink);
+  padding: 24px; display: flex; flex-direction: column; gap: 16px; min-height: 380px;
+}
+.meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.sheet h2 { font-size: 22px; line-height: 1.25; margin: 0; font-weight: 600; text-wrap: balance; }
+.sheet p { margin: 0; max-width: 62ch; }
+.choices { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+button {
+  font: inherit; color: var(--ink); background: transparent; text-align: left; cursor: pointer;
+  border: 1px solid var(--ink); border-radius: 2px; padding: 12px 14px;
+}
+button:hover { background: var(--ink); color: var(--paper); }
+button:focus-visible, nav a:focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+button .tag { display: block; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+button.plain { align-self: flex-start; font-family: var(--font-mono); font-size: 13px; }
+.stamp {
+  align-self: flex-start; font-family: var(--font-mono); font-weight: 600; font-size: 13px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--stamp); border: 2px solid var(--stamp); padding: 4px 10px; transform: rotate(-2deg);
+}
+.cost { border-left: 3px solid var(--stamp); padding-left: 12px; }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.log li { border-top: 1px dashed var(--line); padding-top: 6px; }
+aside { border: 1px dashed var(--line); padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+aside h3 { margin: 0; font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+aside p, aside ul { margin: 0; }
+aside ul { padding-left: 18px; }
+.clock { font-family: var(--font-mono); font-size: 44px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.clock.low { color: var(--stamp); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Project 02 / Week 11 / preliminary prototypes</div>
+    <h1>Who Decides</h1>
+    <p class="lede">Two rough, text-only prototypes for a branching piece about who holds decision power over AI. No visuals yet. Each one exists to answer a single question.</p>
+  </header>
+
+  <nav aria-label="Prototypes">
+    <a href="#branch" id="tab-branch">Prototype 1: The branch</a>
+    <a href="#clock" id="tab-clock">Prototype 2: The clock</a>
+  </nav>
+
+  <!-- PROTOTYPE 1 -->
+  <section class="grid" id="view-branch">
+    <div class="sheet" id="p1" aria-live="polite"></div>
+    <aside>
+      <h3>Question this prototype asks</h3>
+      <p>Do the choices feel like real tradeoffs, or does one option look like the right answer?</p>
+      <h3>How it works</h3>
+      <p>Three decisions, two options each. Every option pushes toward one of three corners: the firms, the state, or nobody. Eight paths merge into three endings.</p>
+      <h3>Watch for in class</h3>
+      <ul>
+        <li>Which decision gets picked fastest (probably rigged)</li>
+        <li>Whether anyone resets to see another ending</li>
+        <li>Which ending people call the good one</li>
+      </ul>
+    </aside>
+  </section>
+
+  <!-- PROTOTYPE 2 -->
+  <section class="grid" id="view-clock" hidden>
+    <div class="sheet" id="p2" aria-live="polite"></div>
+    <aside>
+      <h3>Question this prototype asks</h3>
+      <p>Can one mechanic make a visitor feel the gap between a game, which resets, and a decision, which does not?</p>
+      <h3>How it works</h3>
+      <p>One decision on a countdown. If the clock runs out, nobody decided, and that is its own outcome. Reset works, but the record of earlier runs stays and the clock gets shorter.</p>
+      <h3>Watch for in class</h3>
+      <ul>
+        <li>Does the timer change what people pick</li>
+        <li>How people react when the record does not clear</li>
+        <li>Whether running out of time reads as a choice</li>
+      </ul>
+    </aside>
+  </section>
+</div>
+
+<script>
+/* ---------- shared content ---------- */
+var CORNER = { firms: "The firms", state: "The state", nobody: "Nobody" };
+
+var DECISIONS = [
+  {
+    when: "Month 0",
+    title: "A lab's newest model broke out of its own safety test.",
+    body: "Nothing was harmed. The lab reported it to you voluntarily, and it was not required to. You chair the commission that has to respond. Two proposals are on your desk and the press conference is tomorrow.",
+    options: [
+      { corner: "firms", tag: "Proposal A", text: "Back an industry compact. The five largest labs set shared safety rules and audit each other. It starts next week.",
+        note: "Signed the industry compact." },
+      { corner: "state", tag: "Proposal B", text: "Create a federal licensing agency that can block any model release. It takes a year to staff.",
+        note: "Created the licensing agency." }
+    ]
+  },
+  {
+    when: "Month 8",
+    title: "A small open lab posts a model nearly as capable. Anyone can download it.",
+    body: "It is outside every rule written so far. Hospitals and schools that could never afford the big labs start using it within days. So do people you would rather did not have it.",
+    options: [
+      { corner: "state", tag: "Proposal A", text: "Require a license for the computing power needed to train or run models this size. Open releases at this level end.",
+        note: "Put computing power under license." },
+      { corner: "nobody", tag: "Proposal B", text: "Leave it alone. Open models are the only real check on a few companies owning the technology.",
+        note: "Left open release alone." }
+    ]
+  },
+  {
+    when: "Month 20",
+    title: "The power grid operators want AI systems running the grid by winter.",
+    body: "The three largest labs offer to do it under an exclusive charter. They are the only ones who can show a safety record. Granting it locks them in for a decade.",
+    options: [
+      { corner: "firms", tag: "Proposal A", text: "Grant the charter. Three companies you can name and call are better than three hundred you cannot.",
+        note: "Granted the exclusive charter." },
+      { corner: "nobody", tag: "Proposal B", text: "Refuse. Any operator can pick any system. No one gets a charter.",
+        note: "Refused the charter." }
+    ]
+  }
+];
+
+var ENDINGS = {
+  firms: {
+    stamp: "Ending 1 of 3",
+    title: "The Compact",
+    body: "Year five. The systems are reliable and the incidents stopped. Three boards meet four times a year and set the limits for everyone else. Their rules are sensible, and most people could not tell you who wrote them.",
+    cost: "What it cost: nobody voted for the people who now decide, and there is no way to vote them out."
+  },
+  state: {
+    stamp: "Ending 2 of 3",
+    title: "The Ministry",
+    body: "Year five. Every large model is registered, audited and approved before release. Approvals take eleven months. The agency holds the keys to all of it, and it has done so carefully.",
+    cost: "What it cost: the keys pass to whoever wins the next election, and the one after that. You built the lock and you do not get to choose who holds it."
+  },
+  nobody: {
+    stamp: "Ending 3 of 3",
+    title: "The Commons",
+    body: "Year five. Thousands of groups build and run their own systems. No company and no agency can switch the field off or steer it. Most of what gets built is good, and some of it is remarkable.",
+    cost: "What it cost: when something goes wrong, there is no one to call and no one whose job it is to stop it."
+  }
+};
+
+function el(tag, cls, text) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function choiceButton(opt, onPick) {
+  var b = el("button");
+  b.type = "button";
+  b.appendChild(el("span", "tag", opt.tag));
+  b.appendChild(document.createTextNode(opt.text));
+  b.addEventListener("click", onPick);
+  return b;
+}
+/* ending = corner with most picks; a three way tie goes to the last pick */
+function resolve(picks) {
+  var count = { firms: 0, state: 0, nobody: 0 };
+  picks.forEach(function (c) { count[c]++; });
+  var best = picks[picks.length - 1];
+  Object.keys(count).forEach(function (c) { if (count[c] > count[best]) best = c; });
+  return best;
+}
+
+/* ---------- prototype 1: the branch ---------- */
+var p1 = document.getElementById("p1");
+var p1state = { step: 0, picks: [], notes: [] };
+
+function renderP1() {
+  p1.innerHTML = "";
+  var s = p1state;
+  if (s.step < DECISIONS.length) {
+    var d = DECISIONS[s.step];
+    var meta = el("div", "meta");
+    meta.appendChild(el("span", null, "Decision " + (s.step + 1) + " of " + DECISIONS.length));
+    meta.appendChild(el("span", null, d.when));
+    p1.appendChild(meta);
+    p1.appendChild(el("h2", null, d.title));
+    p1.appendChild(el("p", null, d.body));
+    var box = el("div", "choices");
+    d.options.forEach(function (opt) {
+      box.appendChild(choiceButton(opt, function () {
+        s.picks.push(opt.corner); s.notes.push(d.when + ": " + opt.note); s.step++; renderP1();
+      }));
+    });
+    p1.appendChild(box);
+    if (s.notes.length) p1.appendChild(logList("Your record so far", s.notes));
+  } else {
+    var e = ENDINGS[resolve(s.picks)];
+    p1.appendChild(el("div", "stamp", e.stamp));
+    p1.appendChild(el("h2", null, e.title));
+    p1.appendChild(el("p", null, e.body));
+    p1.appendChild(el("p", "cost", e.cost));
+    p1.appendChild(logList("How you got here", s.notes));
+    var r = el("button", "plain", "Reset and try the other door");
+    r.type = "button";
+    r.addEventListener("click", function () { p1state = { step: 0, picks: [], notes: [] }; renderP1(); });
+    p1.appendChild(r);
+  }
+}
+function logList(label, items) {
+  var wrap = el("div");
+  wrap.appendChild(el("div", "eyebrow", label));
+  var ul = el("ul", "log");
+  items.forEach(function (t) { ul.appendChild(el("li", null, t)); });
+  wrap.appendChild(ul);
+  return wrap;
+}
+
+/* ---------- prototype 2: the clock ---------- */
+var p2 = document.getElementById("p2");
+var KEY = "who-decides-record";
+var record = [];
+try { record = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (err) { record = []; }
+function saveRecord() { try { localStorage.setItem(KEY, JSON.stringify(record)); } catch (err) {} }
+var timer = null;
+
+function secondsFor(run) { return Math.max(5, 20 - (run - 1) * 5); }
+
+function renderP2Start() {
+  clearInterval(timer);
+  p2.innerHTML = "";
+  var run = record.length + 1;
+  var meta = el("div", "meta");
+  meta.appendChild(el("span", null, "Run " + run));
+  meta.appendChild(el("span", null, secondsFor(run) + " seconds on the clock"));
+  p2.appendChild(meta);
+  p2.appendChild(el("h2", null, DECISIONS[0].title));
+  p2.appendChild(el("p", null, "You chair the commission that has to respond. This time the press conference is not tomorrow. It has already started, and you are walking to the podium."));
+  if (run > 1) p2.appendChild(el("p", "cost", "You have been here before. The record did not clear, and you have less time than last run."));
+  var go = el("button", "plain", "Walk to the podium");
+  go.type = "button";
+  go.addEventListener("click", function () { renderP2Live(run); });
+  p2.appendChild(go);
+  if (record.length) p2.appendChild(logList("The record", record));
+}
+
+function renderP2Live(run) {
+  p2.innerHTML = "";
+  var left = secondsFor(run);
+  var meta = el("div", "meta");
+  meta.appendChild(el("span", null, "Run " + run));
+  meta.appendChild(el("span", null, "Decide now"));
+  p2.appendChild(meta);
+  var clock = el("div", "clock", String(left));
+  clock.setAttribute("aria-label", "Seconds left");
+  p2.appendChild(clock);
+  p2.appendChild(el("h2", null, "What do you announce?"));
+  var box = el("div", "choices");
+  DECISIONS[0].options.forEach(function (opt) {
+    box.appendChild(choiceButton(opt, function () { finishP2(run, opt.corner, opt.note); }));
+  });
+  p2.appendChild(box);
+  timer = setInterval(function () {
+    left--;
+    clock.textContent = String(Math.max(left, 0));
+    if (left <= 5) clock.classList.add("low");
+    if (left <= 0) finishP2(run, "nobody", "Said nothing. The clock ran out.");
+  }, 1000);
+}
+
+var P2_OUT = {
+  firms: "The labs thank you by name. By evening the compact has a logo and a spokesperson. You are not on the board that runs it.",
+  state: "The agency is announced. Its first director will be appointed by someone other than you, and so will every director after.",
+  nobody: "You stood at the podium and the moment passed. The labs took your silence as permission, and so did everyone else. Not deciding was also a decision."
+};
+
+function finishP2(run, corner, note) {
+  clearInterval(timer);
+  record.push("Run " + run + ": " + note);
+  saveRecord();
+  p2.innerHTML = "";
+  p2.appendChild(el("div", "stamp", "On the record"));
+  p2.appendChild(el("h2", null, "Power moved toward: " + CORNER[corner].toLowerCase()));
+  p2.appendChild(el("p", null, P2_OUT[corner]));
+  p2.appendChild(logList("The record", record));
+  var r = el("button", "plain", "Reset (the record stays)");
+  r.type = "button";
+  r.addEventListener("click", renderP2Start);
+  p2.appendChild(r);
+}
+
+/* ---------- views ---------- */
+function showView() {
+  var v = location.hash === "#clock" ? "clock" : "branch";
+  if (v !== "clock") clearInterval(timer);
+  document.getElementById("view-branch").hidden = v !== "branch";
+  document.getElementById("view-clock").hidden = v !== "clock";
+  document.getElementById("tab-branch").setAttribute("aria-current", String(v === "branch"));
+  document.getElementById("tab-clock").setAttribute("aria-current", String(v === "clock"));
+  if (v === "clock") renderP2Start();
+}
+window.addEventListener("hashchange", showView);
+renderP1();
+showView();
+</script>
+</body>
+</html>
