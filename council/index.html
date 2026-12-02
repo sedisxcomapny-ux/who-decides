@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who Decides</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
 <style>
 :root{
-  /* layout: one-screen council terminal. news feed left, white-dot world map center with the clock top right, power gauges and hub panel right, council record along the bottom */
-  --bg:#0a0a0b; --panel:#101012; --line:#25252a; --text:#f3f3ef; --muted:#a0a09b; --dim:#62625f; --red:#ff3b30; --red-soft:rgba(255,59,48,.14);
-  --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,Consolas,monospace;
+  /* layout: one-screen council terminal. news feed left, white-dot world map center with the clock top right, power gauges and hub panel right, council record along the bottom. territory turns blue or red with the player's orders */
+  --bg:#0a0a0b; --panel:#101012; --line:#25252a; --text:#f3f3ef; --muted:#a0a09b; --dim:#62625f; --red:#ff3b30; --blue:#4d8fff; --red-soft:rgba(255,59,48,.14); --paper:#efeadd; --ink:#17150f;
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,Consolas,monospace; --serif:"Newsreader",Georgia,"Times New Roman",serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -19,7 +19,13 @@ button{font:inherit;color:inherit;background:none;border:1px solid var(--line);b
 button:hover{border-color:var(--muted)}
 button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 .mono{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-#app{display:grid;grid-template-columns:290px minmax(0,1fr) 270px;grid-template-rows:minmax(0,1fr) 92px;height:100%;min-height:540px}
+#app{display:grid;grid-template-columns:290px minmax(0,1fr) 270px;grid-template-rows:minmax(0,1fr) 92px;height:100%;min-height:540px;position:relative}
+#app::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,59,48,.09) 0 1px,transparent 1px 3px);opacity:0;transition:opacity 2.5s;z-index:3}
+body[data-lvl="1"] #app::after{opacity:.3} body[data-lvl="2"] #app::after{opacity:.65} body[data-lvl="3"] #app::after{opacity:1}
+body[data-lvl="2"] #brand b,body[data-lvl="3"] #brand b,body[data-lvl="2"] #date,body[data-lvl="3"] #date,body[data-lvl="3"] .stamp b{text-shadow:1.5px 0 rgba(255,59,48,.85),-1.5px 0 rgba(77,143,255,.7)}
+body[data-lvl="3"] #feed,body[data-lvl="3"] #side,body[data-lvl="3"] #record,body[data-lvl="3"] #clock{border-color:rgba(255,59,48,.45)}
+#app.glitch{transform:translate(3px,-1px) skewX(.5deg);filter:saturate(1.6) hue-rotate(-10deg)}
+#app.glitch #mapwrap{transform:translateX(-6px)} #app.glitch #feed{transform:translateY(2px)}
 #feed{grid-row:1/3;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 #feed header{padding:14px 16px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
@@ -30,8 +36,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--text);outl
 #feedlist li:hover{background:#17171a}
 #feedlist li .meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:3px}
 #feedlist li.dec{background:var(--red-soft)}
-#feedlist li.dec .meta span:first-child,.red{color:var(--red)}
+#feedlist li.dec .meta span:first-child,#feedlist li.term .meta span,.red{color:var(--red)}
 #feedlist li.unread .txt{color:var(--text)} #feedlist li .txt{color:var(--muted)}
+#feedlist li.term .txt{font-family:var(--mono);font-size:12px}
 #feedlist .empty{color:var(--dim);cursor:default}
 #mapwrap{position:relative;min-width:0;min-height:0;overflow:hidden}
 #map{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
@@ -47,48 +54,90 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--text);outl
 #bar{height:4px;background:var(--line);border-radius:2px;position:relative}
 #bar i{position:absolute;left:0;top:0;bottom:0;background:var(--text);border-radius:2px}
 #bar s{position:absolute;top:-2px;width:1px;height:8px;background:var(--dim)}
+#paused{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:none;background:var(--text);color:var(--bg);border-color:var(--text);padding:6px 14px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:500;white-space:nowrap}
+#paused.on{display:block}
 #zoom{position:absolute;right:14px;bottom:12px;display:flex;gap:4px}
 #zoom button{width:28px;height:28px;padding:0;background:rgba(16,16,18,.92)}
-#hint{position:absolute;left:18px;bottom:14px;pointer-events:none;color:var(--dim)}
+#low{position:absolute;left:18px;bottom:12px;display:flex;flex-direction:column;gap:8px;max-width:min(540px,calc(100% - 170px));pointer-events:none}
+#legend{display:flex;gap:14px;flex-wrap:wrap}
+#legend span{display:flex;align-items:center;gap:6px}
+#legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+#guide{background:rgba(16,16,18,.94);border:1px solid var(--line);border-left:2px solid var(--text);border-radius:4px;padding:8px 12px;font-size:13px}
+#guide b{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:500;margin-right:8px}
+#pop{position:absolute;display:none;width:236px;background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--red);border-radius:4px;padding:9px 11px;text-align:left;z-index:2}
+#pop.on{display:block;animation:popin .16s ease-out}
+#pop b{display:block;font-family:var(--serif);font-size:16px;line-height:1.25;font-weight:600;margin:4px 0 6px;color:var(--text)}
+#pop span.a{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--red)}
+@keyframes popin{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:none}}
 #side{border-left:1px solid var(--line);background:var(--panel);padding:14px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:18px;min-height:0}
 .g{display:grid;grid-template-columns:58px 1fr 14px;gap:8px;align-items:center;margin-top:7px}
 .g .track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.g .track i{display:block;height:100%;background:var(--text);width:0;transition:width .5s}
 .g span:last-child{font-family:var(--mono);font-size:11px;text-align:right}
 #hub h3{margin:6px 0 2px;font-size:16px;font-weight:500}
 #hub p{margin:6px 0;color:var(--muted)} #hub .blk{border-top:1px solid var(--line);padding-top:9px;margin-top:10px}
-#hub ul{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:8px}#hub li{color:var(--muted)}
+#hub ul{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:8px}#hub li{color:var(--muted);cursor:pointer}#hub li:hover{color:var(--text)}
 #record{border-top:1px solid var(--line);padding:9px 16px;display:flex;flex-direction:column;gap:6px;min-width:0;grid-column:2/4}
 #stamps{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
-.stamp{flex:0 0 auto;border:1px solid var(--line);border-radius:4px;padding:5px 9px;max-width:230px}
+.stamp{flex:0 0 auto;border:1px solid var(--line);border-radius:4px;padding:5px 9px;max-width:230px;border-left-width:2px}
+.stamp.held{border-left-color:var(--blue)}.stamp.crossed,.stamp.none{border-left-color:var(--red)}
 .stamp b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stamp.none b{color:var(--dim);font-style:italic}
 .overlay{position:fixed;inset:0;background:rgba(6,6,7,.8);display:none;align-items:center;justify-content:center;padding:16px;z-index:5;overflow-y:auto}
 .overlay.on{display:flex}
+#ending.overlay{background:rgba(6,6,7,.5)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:26px 28px;max-width:620px;width:100%;margin:auto}
 .card h2{font-size:26px;font-weight:500;letter-spacing:-.02em;margin:8px 0 10px;text-wrap:balance}
-.card p{color:var(--muted);margin:0 0 16px;max-width:62ch}
+.card p{color:var(--muted);margin:0 0 14px;max-width:62ch}
 .order{display:grid;grid-template-columns:26px 1fr;gap:4px 10px;width:100%;text-align:left;padding:11px 12px;margin-top:8px;border-radius:6px}
 .order:hover{background:#18181b;border-color:var(--text)}
 .order .k{grid-row:1/3;font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:3px;width:22px;height:22px;display:grid;place-items:center}
 .order b{font-weight:500}.order span.d{color:var(--muted);font-size:13px}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
 .btn{padding:8px 14px}.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:500}
-#boot .card{max-width:520px}#boot h1{font-size:40px;font-weight:600;letter-spacing:-.03em;margin:10px 0 14px}
-#boot ol{margin:0 0 20px;padding-left:18px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+#boot .card{max-width:560px}#boot h1{font-size:34px;font-weight:600;letter-spacing:-.03em;margin:10px 0 14px;text-wrap:balance}
+#boot ul{margin:0 0 6px;padding:0;list-style:none;color:var(--muted);display:flex;flex-direction:column;gap:10px}
+#boot li{display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start}
+#boot li i{width:10px;height:10px;border-radius:50%;margin-top:5px;border:1px solid var(--dim)}
+#boot li b{color:var(--text);font-weight:500}
+#bootBody{min-height:230px}
+#pips{display:flex;gap:5px}#pips i{width:18px;height:3px;background:var(--line);border-radius:2px}#pips i.on{background:var(--text)}
+#paper .sheet{background:var(--paper);color:var(--ink);font-family:var(--serif);border-radius:3px;max-width:600px;width:100%;margin:auto;padding:22px 30px 20px;transform-origin:50% 0;box-shadow:0 0 0 1px #000}
+#paper.on .sheet{animation:unfold .42s cubic-bezier(.2,.7,.2,1)}
+#paper.closing .sheet{animation:fold .24s ease-in forwards}
+@keyframes unfold{0%{transform:perspective(1000px) rotateX(-82deg) scaleX(.6);opacity:0}55%{transform:perspective(1000px) rotateX(8deg) scaleX(1);opacity:1}100%{transform:none}}
+@keyframes fold{to{transform:perspective(1000px) rotateX(-82deg) scaleX(.6);opacity:0}}
+#paper .mast{text-align:center;font-size:34px;font-weight:600;letter-spacing:-.01em;line-height:1}
+#paper .rule{border-top:3px double var(--ink);border-bottom:1px solid var(--ink);padding:5px 0;margin:10px 0 16px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+#paper h2{font-family:var(--serif);font-size:31px;line-height:1.12;font-weight:600;margin:0 0 8px;text-wrap:balance}
+#paper .deck{font-style:italic;font-size:17px;margin:0 0 14px;color:#4a463b}
+#paper .body{font-size:17px;line-height:1.5;columns:2;column-gap:26px;column-rule:1px solid #c9c2ae}
+#paper .body p{margin:0 0 10px}
+#paper .body p:first-child::first-letter{font-size:46px;float:left;line-height:.9;padding:4px 6px 0 0;font-weight:600}
+#paper .else{border-top:1px solid var(--ink);margin-top:14px;padding-top:10px}
+#paper .else button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #c9c2ae;border-radius:0;padding:7px 0;font-family:var(--serif);font-size:15px;color:var(--ink)}
+#paper .else button:hover{text-decoration:underline}
+#paper .foot .btn{font-family:var(--sans);color:var(--ink);border-color:var(--ink)}
+#paper .foot .btn.primary{background:var(--ink);color:var(--paper)}
+#paper .mono{color:#4a463b}
 #ending .card{max-width:680px}
 #replay{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
-#replay li{border-left:2px solid var(--line);padding-left:12px}
+#replay li{border-left:2px solid var(--blue);padding-left:12px}
 #replay li.cut{border-left-color:var(--red)}
 #replay li b{font-weight:500;display:block}#replay li span.c{color:var(--muted);font-size:13px}
 #verdict{display:none;border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
 #verdict.on{display:block}
 #verdict h2{font-size:30px}#verdict .v{font-size:22px;font-weight:500;color:var(--text);margin:18px 0 14px}
+#ending[data-end="good"] #verdict .v{color:var(--blue)}
+#ending[data-end="bad"] #verdict .v{color:var(--red)}
+#ending[data-end="worst"] #verdict .v,#ending[data-end="worst"] #verdict h2{color:var(--red);text-shadow:2px 0 rgba(255,59,48,.6),-2px 0 rgba(77,143,255,.5)}
+@media (prefers-reduced-motion: reduce){#paper.on .sheet,#paper.closing .sheet,#pop.on{animation:none}#app.glitch,#app.glitch #mapwrap,#app.glitch #feed{transform:none;filter:none}}
 @media (max-width:900px){
   html,body{height:auto}
   #app{grid-template-columns:1fr;grid-template-rows:auto;height:auto}
-  #mapwrap{height:62vh;min-height:340px;order:1}#record{grid-column:auto;order:2}#side{order:3;border-left:0;border-top:1px solid var(--line)}
+  #mapwrap{height:66vh;min-height:380px;order:1}#record{grid-column:auto;order:2}#side{order:3;border-left:0;border-top:1px solid var(--line)}
   #feed{grid-row:auto;order:4;border-right:0;border-top:1px solid var(--line);max-height:60vh}
-  #brand b{font-size:14px}#hint{display:none}
+  #brand b{font-size:14px}#legend{display:none}#low{max-width:calc(100% - 36px);bottom:48px}#paused{top:auto;bottom:12px;left:18px;transform:none}
+  #paper .body{columns:1}
 }
 </style>
 </head>
@@ -104,15 +153,20 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--text);outl
     <ul id="feedlist" aria-live="polite"><li class="empty">No news yet. Take the chair to begin.</li></ul>
   </aside>
   <main id="mapwrap">
-    <canvas id="map" aria-label="World map drawn in white dots. Red dots mark news at nine AI development hubs." tabindex="0"></canvas>
+    <canvas id="map" aria-label="World map drawn in dots. Pulsing red dots mark news at nine AI development hubs. Territory turns blue where an order held the line and red where it crossed it." tabindex="0"></canvas>
     <div id="brand"><b>Who Decides</b><span class="mono">World council terminal</span></div>
+    <button id="paused">Paused · click or press Space to resume</button>
     <div id="clock" aria-label="Time controls">
       <div class="row"><span id="date">JAN 2027</span>
         <span class="row" style="gap:6px"><button id="play" aria-label="Play or pause time">&#9654;</button><span id="speeds" role="group" aria-label="Speed"></span></span></div>
       <div id="bar" aria-hidden="true"><i></i></div>
       <div class="row"><span class="mono" id="status">Paused</span><span class="mono">Ends Jan 2047</span></div>
     </div>
-    <div id="hint" class="mono">Drag to pan. Scroll to zoom. Click a red dot.</div>
+    <button id="pop"></button>
+    <div id="low">
+      <div id="legend" class="mono"><span><i style="background:#f3f3ef"></i>Undecided</span><span><i style="background:var(--blue)"></i>Line held</span><span><i style="background:var(--red)"></i>Line crossed</span><span><i style="background:var(--red);box-shadow:0 0 0 3px rgba(255,59,48,.35)"></i>Pulsing: news</span></div>
+      <div id="guide" aria-live="polite"><b>Next</b><span id="guideT">Read the briefing, then take the chair.</span></div>
+    </div>
     <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zfit" aria-label="Reset view" style="width:auto;padding:0 8px" class="mono">Fit</button></div>
   </main>
   <aside id="side">
@@ -128,19 +182,28 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--text);outl
 </div>
 
 <div class="overlay on" id="boot"><div class="card">
-  <span class="mono">Council terminal · session opens January 2027</span>
-  <h1>Who Decides</h1>
-  <p>You chair a council with a 20 year mandate over the world's AI development hubs. Time runs on its own. Eight times, it will stop for you.</p>
-  <ol><li>Red dots are news. Click one to read it.</li><li>A red dot with a ring is a decision. Sign one of three orders, or let time run and see what happens without you.</li><li>Orders cannot be repealed.</li></ol>
-  <button class="btn primary" id="start">Take the chair</button>
+  <span class="mono" id="bootKick"></span>
+  <div id="bootBody"></div>
+  <div class="foot"><span id="pips"></span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="skipBoot">Skip briefing</button><button class="btn" id="back">Back</button><button class="btn primary" id="next">Next</button></span></div>
 </div></div>
 
 <div class="overlay" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="card">
   <span class="mono red" id="mKick"></span>
   <h2 id="mTitle"></h2>
   <p id="mBrief"></p>
+  <p class="mono" style="color:var(--dim);margin-bottom:4px">Three orders. Each moves power toward firms, the state, or no one. One of them is a shortcut. You will not be told which. It cannot be undone.</p>
   <div id="mOrders"></div>
   <div class="foot"><span class="mono" id="mCount"></span><button class="btn" id="later">Let time run</button></div>
+</div></div>
+
+<div class="overlay" id="paper" role="dialog" aria-modal="true" aria-labelledby="pHead"><div class="sheet">
+  <div class="mast">The Council Wire</div>
+  <div class="rule"><span id="pDate"></span><span id="pCity"></span><span id="pChan"></span></div>
+  <h2 id="pHead"></h2>
+  <p class="deck" id="pDeck"></p>
+  <div class="body" id="pBody"></div>
+  <div class="else" id="pElse"></div>
+  <div class="foot"><button class="btn" id="pClose">Fold the paper</button><button class="btn primary" id="pResume">Fold and resume time</button></div>
 </div></div>
 
 <div class="overlay" id="ending" role="dialog" aria-modal="true" aria-label="Ending"><div class="card">
@@ -174,85 +237,152 @@ const HUBS={
 const CODE={};for(const k in HUBS)CODE[HUBS[k].n]=k;
 const BY={};SITS.forEach(s=>BY[s.id]=s);
 const YEARS=[0,1,3,5,8,11,15,19],RATES=[1/40,1/20,1/10,1/5,1/2.5],TIMEOUT=.75,END=20;
-const CH={G:"Government",C:"Corporate",W:"World"},CN={F:"Firms",S:"State",N:"No one"};
+const CH={G:"Government",C:"Corporate",W:"World",T:"Terminal"};
 const MON=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const STANCE={Supports:"The government here has backed the council's order.",Copies:"The government here is building its own version of it.",Resists:"The government here refuses to recognize the order.",Retaliates:"The government here has answered with a counter-measure.",Silent:"The government here has made no statement. Silence is a position too."};
+const HACK=["Terminal notice: this session was opened by an operator the council does not list.","Terminal notice: two orders were re-filed overnight. No one signed them. They match yours.","Terminal notice: the clock was corrected by four seconds. No operator requested it.","Terminal notice: the next briefing was drafted before the event it describes."];
+const WASH={"The Drift":[2,1,3,"worst"],"The Compact":[2,.72,2,"bad"],"The Ministry":[2,.72,2,"bad"],"The Standoff":[2,.4,1,"bad"],"The Line Held":[1,1,0,"good"]};
 const $=id=>document.getElementById(id);
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DOTS=[];MASK.forEach((row,j)=>{for(let i=0;i<row.length;i++)if(row.charCodeAt(i)===49)DOTS.push([-170+i*2.5,77.5-j*2.5,Math.random()]);});
+const COL=new Uint8Array(DOTS.length);
 let S;
-function fresh(){S={t:0,speed:1,playing:false,started:false,pts:{F:0,S:0,N:0},cuts:[],record:[],cur:"1",layer:0,pending:null,queue:[],feed:[],ended:false,l6:false,amb:1.5,used:{F:0,S:0,N:0},sel:null,filter:"A",id:0};}
+function fresh(){S={t:0,speed:1,playing:false,started:false,pts:{F:0,S:0,N:0},cuts:[],record:[],cur:"1",layer:0,pending:null,queue:[],feed:[],ended:false,l6:false,amb:1.5,used:{F:0,S:0,N:0},sel:null,filter:"A",id:0,score:{},bad:0,good:0,wash:null,dirty:true,pop:null,hack:11,hackN:0,endName:null};}
 fresh();
 function dateStr(t){const y=Math.floor(t+1e-9),m=Math.min(11,Math.floor((t-y)*12+1e-6));return MON[m]+" "+(2027+y);}
+function short(k){return HUBS[k].s||HUBS[k].n;}
 
 /* ---------- map ---------- */
 const cv=$("map"),cx=cv.getContext("2d");let W=0,H=0,DPR=1,V={z:1,px:0,py:0};
 const LON0=-170,LAT0=77.5,SPANX=350,SPANY=135,STEP=2.5;
 function size(){const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;}
-function base(){return Math.min(W/SPANX,(H-70)/SPANY)*.95;}
-function proj(lon,lat){const s=base()*V.z;return[W/2+V.px+(lon-(LON0+SPANX/2))*s,H/2+18+V.py-(lat-(LAT0-SPANY/2))*s];}
+function base(){return Math.min(W/SPANX,(H-110)/SPANY)*.95;}
+function proj(lon,lat){const s=base()*V.z;return[W/2+V.px+(lon-(LON0+SPANX/2))*s,H/2+4+V.py-(lat-(LAT0-SPANY/2))*s];}
 function clampView(){const s=base()*V.z,mx=Math.max(0,SPANX*s-W)/2+60*(V.z-1),my=Math.max(0,SPANY*s-H)/2+60*(V.z-1);V.px=Math.max(-mx,Math.min(mx,V.px));V.py=Math.max(-my,Math.min(my,V.py));}
-function hubState(k){const u=S.feed.filter(f=>f.city===k&&!f.read&&!f.dec&&S.t-f.t<2).length;const d=S.pending&&S.pending.city===k;return{u,d};}
+function unread(k){return S.feed.filter(f=>f.city===k&&!f.read&&!f.dec&&S.t-f.t<2);}
+function pendingAt(k){return S.pending&&S.pending.city===k&&!S.ended;}
+function colors(){const hs=[];for(const k in HUBS){const sc=S.score[k]||0;if(!sc)continue;hs.push([HUBS[k].lon,HUBS[k].lat,sc<0?8+3.2*S.bad-3*sc:8+2.2*S.good+3*sc,sc<0?2:1]);}
+  const w=S.wash;for(let i=0;i<DOTS.length;i++){const d=DOTS[i];let best=0,br=1;for(const h of hs){const q=Math.hypot((d[0]-h[0])*.8,d[1]-h[1])/h[2];if(q<br&&(q<.65||d[2]<(1-q)/.35)){br=q;best=h[3];}}
+    if(w&&d[2]<w.f*w.cover)best=w.c;COL[i]=best;}S.dirty=false;}
+const FILL=["rgba(243,243,239,.62)","rgba(77,143,255,.92)","rgba(255,59,48,.9)"];
 function draw(now){
+  if(S.dirty)colors();
   cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W,H);
   const s=base()*V.z,r=Math.max(1.1,s*STEP*.27);
-  cx.fillStyle="rgba(243,243,239,.62)";cx.beginPath();
-  for(let j=0;j<MASK.length;j++){const row=MASK[j],lat=LAT0-j*STEP;for(let i=0;i<row.length;i++){if(row.charCodeAt(i)===49){const p=proj(LON0+i*STEP,lat);if(p[0]<-4||p[0]>W+4||p[1]<-4||p[1]>H+4)continue;cx.moveTo(p[0]+r,p[1]);cx.arc(p[0],p[1],r,0,6.283);}}}
-  cx.fill();
+  for(let c=0;c<3;c++){cx.fillStyle=FILL[c];cx.beginPath();for(let i=0;i<DOTS.length;i++){if(COL[i]!==c)continue;const d=DOTS[i],p=proj(d[0],d[1]);if(p[0]<-4||p[0]>W+4||p[1]<-4||p[1]>H+4)continue;cx.moveTo(p[0]+r,p[1]);cx.arc(p[0],p[1],r,0,6.283);}cx.fill();}
   const ph=reduce?.5:((now||0)%1700)/1700;
-  for(const k in HUBS){const h=HUBS[k],p=proj(h.lon,h.lat),st=hubState(k),hot=st.u||st.d;
-    cx.fillStyle="#0a0a0b";cx.beginPath();cx.arc(p[0],p[1],r+3.2,0,6.283);cx.fill();
-    if(hot){cx.strokeStyle="rgba(255,59,48,"+(reduce?.6:(1-ph)*.8)+")";cx.lineWidth=1.5;cx.beginPath();cx.arc(p[0],p[1],5+(reduce?5:ph*(st.d?13:9)),0,6.283);cx.stroke();}
-    if(st.d){const f=Math.max(0,(S.pending.due-S.t)/TIMEOUT);cx.strokeStyle="#ff3b30";cx.lineWidth=2;cx.beginPath();cx.arc(p[0],p[1],9,-1.5708,-1.5708+6.283*f);cx.stroke();}
-    cx.fillStyle=hot?"#ff3b30":"#ffffff";cx.beginPath();cx.arc(p[0],p[1],hot?4.2:3.2,0,6.283);cx.fill();
+  for(const k in HUBS){const h=HUBS[k],p=proj(h.lon,h.lat),u=unread(k).length,d=pendingAt(k),hot=u||d,sc=S.score[k]||0;
+    cx.fillStyle="#0a0a0b";cx.beginPath();cx.arc(p[0],p[1],r+3.4,0,6.283);cx.fill();
+    if(hot){cx.strokeStyle="rgba(255,59,48,"+(reduce?.6:(1-ph)*.85)+")";cx.lineWidth=1.5;cx.beginPath();cx.arc(p[0],p[1],5+(reduce?5:ph*(d?13:9)),0,6.283);cx.stroke();}
+    if(d){const f=Math.max(0,(S.pending.due-S.t)/TIMEOUT);cx.strokeStyle="#ff3b30";cx.lineWidth=2;cx.beginPath();cx.arc(p[0],p[1],9,-1.5708,-1.5708+6.283*f);cx.stroke();}
+    cx.fillStyle=hot?"#ff3b30":sc>0?"#4d8fff":sc<0?"#ff3b30":"#ffffff";cx.beginPath();cx.arc(p[0],p[1],hot?4.4:3.4,0,6.283);cx.fill();
+    if(!hot&&sc){cx.strokeStyle="#fff";cx.lineWidth=1;cx.beginPath();cx.arc(p[0],p[1],3.9,0,6.283);cx.stroke();}
     if(S.sel===k){cx.strokeStyle="#fff";cx.lineWidth=1;cx.beginPath();cx.arc(p[0],p[1],13,0,6.283);cx.stroke();}
     cx.font="500 10px 'Geist Mono',ui-monospace,monospace";cx.textAlign=h.al;cx.textBaseline="middle";
-    const label=(h.s||h.n).toUpperCase(),tx=p[0]+h.lx,ty=p[1]+h.ly;
+    const label=short(k).toUpperCase(),tx=p[0]+h.lx,ty=p[1]+h.ly;
     cx.lineWidth=3;cx.strokeStyle="#0a0a0b";cx.strokeText(label,tx,ty);cx.fillStyle=hot||S.sel===k?"#fff":"#a0a09b";cx.fillText(label,tx,ty);
   }
+  if(S.pop)placePop();
 }
+function hubAt(x,y,lim){let best=null,bd=lim;for(const k in HUBS){const p=proj(HUBS[k].lon,HUBS[k].lat),d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=k;}}return best;}
+function showPop(k,pin){const dec=pendingAt(k),it=unread(k);if(!dec&&!it.length){if(!S.pop||!S.pop.pin||pin)hidePop();return;}
+  if(S.pop&&S.pop.k===k&&S.pop.pin)pin=true;S.pop={k,pin:!!pin,dec,id:dec?0:it[0].id};const el=$("pop");
+  el.innerHTML=dec?'<span class="mono red">Decision waiting · '+esc(short(k))+'</span><b>'+esc(S.pending.s.title)+'</b><span class="a">Open the decision &#9656;</span>'
+    :'<span class="mono">'+dateStr(it[0].t)+" · "+CH[it[0].ch]+'</span><b>'+esc(it[0].text)+'</b><span class="a">Read the report &#9656;'+(it.length>1?" · "+(it.length-1)+" more here":"")+'</span>';
+  if(!el.classList.contains("on"))el.classList.add("on");placePop();}
+function hidePop(){S.pop=null;$("pop").classList.remove("on");}
+function placePop(){const h=HUBS[S.pop.k],p=proj(h.lon,h.lat),el=$("pop"),w=236,hh=el.offsetHeight||90;let x=p[0]+18,y=p[1]-22;if(x+w>W-8)x=p[0]-18-w;if(y+hh>H-8)y=H-8-hh;if(y<8)y=8;el.style.left=x+"px";el.style.top=y+"px";}
+$("pop").onclick=()=>{if(!S.pop)return;if(S.pop.dec){pause();openDecision();hidePop();}else openPaper(S.pop.id);};
 let drag=null;
-cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,px:V.px,py:V.py,m:0};cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing";});
-cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m=Math.max(drag.m,Math.abs(dx)+Math.abs(dy));V.px=drag.px+dx;V.py=drag.py+dy;clampView();});
-cv.addEventListener("pointerup",e=>{cv.style.cursor="grab";if(drag&&drag.m<6){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=18;for(const k in HUBS){const p=proj(HUBS[k].lon,HUBS[k].lat),d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=k;}}if(best)pick(best);}drag=null;});
-function zoomBy(f,x,y){const z=Math.max(1,Math.min(5,V.z*f)),k=z/V.z;x=x==null?W/2:x;y=y==null?H/2:y;V.px=(V.px+W/2-x)*k-(W/2-x);V.py=(V.py+H/2+18-y)*k-(H/2+18-y);V.z=z;clampView();}
-cv.addEventListener("wheel",e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomBy(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top);},{passive:false});
-cv.addEventListener("keydown",e=>{const d={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];if(d){V.px+=d[0];V.py+=d[1];clampView();e.preventDefault();}});
-$("zin").onclick=()=>zoomBy(1.4);$("zout").onclick=()=>zoomBy(1/1.4);$("zfit").onclick=()=>{V={z:1,px:0,py:0};};
+cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,px:V.px,py:V.py,m:0};cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing";pause();});
+cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m=Math.max(drag.m,Math.abs(dx)+Math.abs(dy));V.px=drag.px+dx;V.py=drag.py+dy;clampView();return;}
+  const k=hubAt(x,y,16);if(k)showPop(k,false);else if(S.pop&&!S.pop.pin&&!hubAt(x,y,70))hidePop();cv.style.cursor=k?"pointer":"grab";});
+cv.addEventListener("pointerup",e=>{cv.style.cursor="grab";if(drag&&drag.m<6){const r=cv.getBoundingClientRect(),k=hubAt(e.clientX-r.left,e.clientY-r.top,18);if(k)pick(k);else hidePop();}drag=null;});
+function zoomBy(f,x,y){const z=Math.max(1,Math.min(5,V.z*f)),k=z/V.z;x=x==null?W/2:x;y=y==null?H/2:y;V.px=(V.px+W/2-x)*k-(W/2-x);V.py=(V.py+H/2+4-y)*k-(H/2+4-y);V.z=z;clampView();}
+cv.addEventListener("wheel",e=>{e.preventDefault();pause();const r=cv.getBoundingClientRect();zoomBy(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top);},{passive:false});
+cv.addEventListener("keydown",e=>{const d={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];if(d){pause();V.px+=d[0];V.py+=d[1];clampView();e.preventDefault();}});
+$("zin").onclick=()=>{pause();zoomBy(1.4);};$("zout").onclick=()=>{pause();zoomBy(1/1.4);};$("zfit").onclick=()=>{V={z:1,px:0,py:0};};
 
 /* ---------- news ---------- */
-function esc(s){return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
-function publish(city,ch,st,text,dec){S.feed.unshift({id:++S.id,city,ch,st,text,t:S.t,read:false,dec:!!dec});renderFeed();if(S.sel===city)renderHub();}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function publish(city,ch,st,text,dec,cause){S.feed.unshift({id:++S.id,city,ch,st,text,t:S.t,read:false,dec:!!dec,cause:cause||null});renderFeed();if(S.sel===city)renderHub();}
 function renderFeed(){const L=$("feedlist"),items=S.feed.filter(f=>S.filter==="A"||f.ch===S.filter||f.dec);
   if(!items.length){L.innerHTML='<li class="empty">No news yet.</li>';return;}
-  L.innerHTML=items.slice(0,80).map(f=>'<li data-c="'+f.city+'" class="'+(f.dec?"dec ":"")+(f.read?"":"unread")+'" tabindex="0"><div class="meta mono"><span>'+dateStr(f.t)+'</span><span>'+esc(HUBS[f.city].s||HUBS[f.city].n)+'</span><span>'+(f.dec?"Decision":CH[f.ch]+(f.st?" · "+f.st:""))+'</span></div><div class="txt">'+esc(f.text)+'</div></li>').join("");}
-$("feedlist").addEventListener("click",e=>{const li=e.target.closest("li[data-c]");if(li)pick(li.dataset.c);});
-$("feedlist").addEventListener("keydown",e=>{if(e.key==="Enter"){const li=e.target.closest("li[data-c]");if(li)pick(li.dataset.c);}});
+  L.innerHTML=items.slice(0,80).map(f=>'<li data-id="'+f.id+'" class="'+(f.dec?"dec ":f.ch==="T"?"term ":"")+(f.read?"":"unread")+'" tabindex="0"><div class="meta mono"><span>'+dateStr(f.t)+'</span><span>'+esc(short(f.city))+'</span><span>'+(f.dec?"Decision":CH[f.ch]+(f.st?" · "+f.st:""))+'</span></div><div class="txt">'+esc(f.text)+'</div></li>').join("");}
+function feedOpen(e){const li=e.target.closest("li[data-id]");if(!li)return;const f=S.feed.find(x=>x.id===+li.dataset.id);if(!f)return;if(f.dec){S.sel=f.city;renderHub();if(pendingAt(f.city)){pause();openDecision();}}else openPaper(f.id);}
+$("feedlist").addEventListener("click",feedOpen);
+$("feedlist").addEventListener("keydown",e=>{if(e.key==="Enter")feedOpen(e);});
 document.querySelectorAll(".chips button").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;document.querySelectorAll(".chips button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderFeed();});
-function pick(k){S.sel=k;if(S.pending&&S.pending.city===k&&!S.ended){openDecision();}S.feed.forEach(f=>{if(f.city===k&&!f.dec)f.read=true;});renderFeed();renderHub();}
-function renderHub(){const k=S.sel;if(!k)return;const h=HUBS[k],it=S.feed.filter(f=>f.city===k&&!f.dec),g=it.find(f=>f.ch==="G"),c=it.find(f=>f.ch==="C");
+function pick(k){S.sel=k;pause();renderHub();showPop(k,true);}
+function renderHub(){const k=S.sel;if(!k)return;const h=HUBS[k],it=S.feed.filter(f=>f.city===k&&!f.dec),g=it.find(f=>f.ch==="G"),c=it.find(f=>f.ch==="C"),sc=S.score[k]||0;
   $("hub").innerHTML='<span class="mono">Hub · '+Math.abs(h.lat).toFixed(2)+(h.lat>=0?"N ":"S ")+Math.abs(h.lon).toFixed(2)+(h.lon>=0?"E":"W")+'</span><h3>'+esc(h.n)+'</h3><p>'+esc(h.role)+'</p>'+
+  '<div class="blk"><span class="mono">Standing</span><p>'+(sc>0?'<b style="color:var(--blue);font-weight:500">Line held.</b> Your orders here stayed accountable.':sc<0?'<b style="color:var(--red);font-weight:500">Line crossed.</b> A shortcut or a lapse here is spreading.':"Undecided. No order of yours has landed here yet.")+'</p></div>'+
   '<div class="blk"><span class="mono">Government stance</span><p>'+(g?(g.st?'<b style="color:var(--text);font-weight:500">'+g.st+'.</b> ':"")+esc(g.text):"No statement yet.")+'</p></div>'+
   '<div class="blk"><span class="mono">Latest corporate update</span><p>'+(c?esc(c.text):"Nothing reported.")+'</p></div>'+
-  '<div class="blk"><span class="mono">Recent news here</span>'+(it.length?'<ul>'+it.slice(0,6).map(f=>'<li><span class="mono">'+dateStr(f.t)+'</span><br>'+esc(f.text)+'</li>').join("")+'</ul>':'<p>Quiet so far.</p>')+'</div>';}
+  '<div class="blk"><span class="mono">Recent news here · click to read</span>'+(it.length?'<ul>'+it.slice(0,6).map(f=>'<li data-id="'+f.id+'"><span class="mono">'+dateStr(f.t)+'</span><br>'+esc(f.text)+'</li>').join("")+'</ul>':'<p>Quiet so far.</p>')+'</div>';}
+$("hub").addEventListener("click",e=>{const li=e.target.closest("li[data-id]");if(li)openPaper(+li.dataset.id);});
+
+/* ---------- newspaper ---------- */
+function openPaper(id){const f=S.feed.find(x=>x.id===id);if(!f||f.dec)return;pause();f.read=true;S.sel=f.city;hidePop();
+  $("pDate").textContent=dateStr(f.t);$("pCity").textContent=HUBS[f.city].n;$("pChan").textContent=CH[f.ch]+" desk";$("pHead").textContent=f.text;
+  $("pDeck").textContent=f.ch==="G"&&f.st?"Government response: "+f.st.toLowerCase()+".":f.ch==="C"?"From the companies.":f.ch==="T"?"From inside the council terminal.":"From the wider world.";
+  const ps=["<p>"+esc(HUBS[f.city].n.toUpperCase())+". "+esc(f.text)+"</p>"],c=f.cause;
+  if(c&&c.none)ps.push("<p>The council had been asked to rule on "+esc(c.title.toLowerCase())+" and did not. The decision was made without it.</p>");
+  else if(c)ps.push("<p>This follows the council's order on "+esc(c.title.toLowerCase())+": &ldquo;"+esc(c.label)+".&rdquo; The order stands and cannot be repealed.</p>");
+  else if(f.ch==="T")ps.push("<p>No council order produced this notice. No one at the council wrote it.</p>");
+  else ps.push("<p>No single order produced this. It is what the world looks like when power sits where it does now.</p>");
+  if(f.ch==="G"&&STANCE[f.st])ps.push("<p>"+STANCE[f.st]+"</p>");
+  ps.push("<p>As of this edition, power sits with firms "+S.pts.F+", the state "+S.pts.S+", no one "+S.pts.N+". "+(S.bad?"The line has been crossed "+S.bad+" time"+(S.bad>1?"s":"")+".":"The line has held so far.")+"</p>");
+  $("pBody").innerHTML=ps.join("");
+  const more=S.feed.filter(x=>x.city===f.city&&!x.dec&&x.id!==f.id).slice(0,3);
+  $("pElse").innerHTML=more.length?'<span class="mono">Also from '+esc(HUBS[f.city].n)+'</span>'+more.map(x=>'<button data-id="'+x.id+'">'+dateStr(x.t)+": "+esc(x.text)+'</button>').join(""):"";
+  const p=$("paper");p.classList.remove("closing","on");void p.offsetWidth;p.classList.add("on");renderFeed();renderHub();ui();$("pResume").focus();}
+function closePaper(go){const p=$("paper");if(!p.classList.contains("on"))return;p.classList.add("closing");setTimeout(()=>{p.classList.remove("on","closing");if(go&&S.started&&!S.ended&&!modalOpen()){S.playing=true;}ui();},reduce?0:230);}
+$("pClose").onclick=()=>closePaper(false);$("pResume").onclick=()=>closePaper(true);
+$("pElse").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(b)openPaper(+b.dataset.id);});
+$("paper").addEventListener("click",e=>{if(e.target===$("paper"))closePaper(false);});
 
 /* ---------- decisions ---------- */
 function briefFor(s){if(s.id!=="4")return s.brief;const last=S.record.length?S.record[S.record.length-1].corner:"N";const tail={F:"The labs have already offered to run it.",S:"The agency is demanding the controls.",N:"Nobody is answering the phone."}[last];return s.brief.split(". ").slice(0,2).join(". ")+". "+tail;}
-function spawn(){const s=BY[S.cur];S.pending={s,city:CODE[s.city],due:S.t+TIMEOUT};publish(S.pending.city,"W","","Decision required: "+s.title+".",true);S.playing=false;S.sel=S.pending.city;renderHub();openDecision();ui();}
+function spawn(){const s=BY[S.cur];S.pending={s,city:CODE[s.city],due:S.t+TIMEOUT};publish(S.pending.city,"W","","Decision required: "+s.title+".",true);S.playing=false;S.sel=S.pending.city;renderHub();$("paper").classList.remove("on","closing");hidePop();openDecision();ui();}
 function openDecision(){const p=S.pending;if(!p)return;const s=p.s;$("mKick").textContent="Decision "+s.layer+" of 8 · "+s.city+" · "+dateStr(YEARS[s.layer-1]);$("mTitle").textContent=s.title;$("mBrief").textContent=briefFor(s);
   $("mOrders").innerHTML=s.orders.map((o,i)=>'<button class="order" data-i="'+i+'"><span class="k">'+(i+1)+'</span><b>'+esc(o[0])+'</b><span class="d">'+esc(o[3])+'</span></button>').join("");
-  S.wasPlaying=false;$("modal").classList.add("on");countText();const b=$("mOrders").querySelector("button");if(b)b.focus();}
+  $("modal").classList.add("on");countText();const b=$("mOrders").querySelector("button");if(b)b.focus();}
 function countText(){if(S.pending)$("mCount").textContent="Lapses in "+Math.max(0,Math.ceil((S.pending.due-S.t)*12))+" months if unsigned";}
 $("mOrders").addEventListener("click",e=>{const b=e.target.closest(".order");if(b)sign(+b.dataset.i);});
 $("later").onclick=()=>{$("modal").classList.remove("on");S.playing=true;ui();};
-function advance(o,entry){S.pts[o[1]]++;S.record.push(entry);S.cur=o[4];S.layer++;S.pending=null;$("modal").classList.remove("on");renderRecord();ui();}
+function advance(o,entry){S.pts[o[1]]++;S.record.push(entry);const bad=entry.cut||entry.none;S.score[entry.city]=(S.score[entry.city]||0)+(bad?-1:1);if(bad)S.bad++;else S.good++;S.dirty=true;
+  S.cur=o[4];S.layer++;S.pending=null;$("modal").classList.remove("on");hidePop();renderRecord();if(S.sel)renderHub();ui();}
 function sign(i){const p=S.pending;if(!p)return;const s=p.s,o=s.orders[i],ns=NEWS.orders[s.id][i];if(o[2])S.cuts.push(o[1]);
-  S.feed.forEach(f=>{if(f.dec)f.read=true;});
-  ns.forEach((n,j)=>S.queue.push({at:S.t+.07+j*.22,n}));
+  S.feed.forEach(f=>{if(f.dec)f.read=true;});const cause={label:o[0],title:s.title};
+  ns.forEach((n,j)=>S.queue.push({at:S.t+.07+j*.22,n,cause}));
   advance(o,{t:S.t,city:p.city,label:o[0],corner:o[1],cut:o[2],cost:ns[0][3],title:s.title});S.playing=true;ui();}
 function lapse(){const p=S.pending,s=p.s,o=s.orders[2],n=NEWS.inaction[s.id];if(s.layer===6)S.l6=true;S.feed.forEach(f=>{if(f.dec)f.read=true;});
-  advance(o,{t:S.t,city:p.city,label:"The council did not act",corner:"N",cut:false,none:true,cost:n[1],title:s.title});publish(n[0],"W","",n[1]);}
-function renderRecord(){$("stamps").innerHTML=S.record.map(r=>'<div class="stamp'+(r.none?" none":"")+'"><span class="mono">'+dateStr(r.t)+" · "+esc(HUBS[r.city].s||HUBS[r.city].n)+'</span><b title="'+esc(r.label)+'">'+esc(r.label)+'</b></div>').join("");$("stamps").scrollLeft=1e5;}
+  advance(o,{t:S.t,city:p.city,label:"The council did not act",corner:"N",cut:false,none:true,cost:n[1],title:s.title});publish(n[0],"W","",n[1],false,{none:true,title:s.title});}
+function renderRecord(){$("stamps").innerHTML=S.record.map(r=>'<div class="stamp '+(r.none?"none":r.cut?"crossed":"held")+'"><span class="mono">'+dateStr(r.t)+" · "+esc(short(r.city))+'</span><b title="'+esc(r.label)+'">'+esc(r.label)+'</b></div>').join("");$("stamps").scrollLeft=1e5;}
 function leader(){const p=S.pts,m=Math.max(p.F,p.S,p.N),c=["F","S","N"].filter(k=>p[k]===m);return c[Math.floor(Math.random()*c.length)];}
 function ambient(){const k=leader(),pool=NEWS.ambient[k],n=pool[S.used[k]++%pool.length];publish(n[0],n[1],"",n[2]);}
+
+/* ---------- pressure: the terminal degrades as the line is crossed ---------- */
+function level(){if(S.ended)return S.endName?WASH[S.endName][2]:0;if(!S.started||S.t<5)return 0;let l=S.bad>=6?3:S.bad>=4?2:S.bad>=2?1:0;if(S.t<11)l=Math.min(l,1);return l;}
+let gNext=0;
+function fx(now){const L=level();if(document.body.dataset.lvl!==String(L))document.body.dataset.lvl=L;if(reduce||!L||now<gNext)return;
+  const a=$("app");a.classList.add("glitch");if(L>=2){const d=$("date"),t=d.textContent;d.textContent=t.replace(/[A-Z0-9]/g,c=>Math.random()<.5?"#%?/01X"[Math.floor(Math.random()*7)]:c);}
+  setTimeout(()=>{a.classList.remove("glitch");ui();},80+L*35);gNext=now+(5600-L*1400)*(.5+Math.random());}
+
+/* ---------- guide: what to look at next ---------- */
+function guide(){let g;const p=S.pending;
+  if(!S.started)g="Read the briefing, then take the chair.";
+  else if(S.ended)g="January 2047. The mandate has ended. Look at the map: this is the world you signed.";
+  else if(p&&!S.playing)g="A decision is waiting in "+short(p.city)+". Click its red ring, read the brief, and sign one order.";
+  else if(p)g="Time is running on an unsigned decision in "+short(p.city)+". It lapses in "+Math.max(0,Math.ceil((p.due-S.t)*12))+" months, and the world will decide without you.";
+  else{const u=S.feed.filter(f=>!f.read&&!f.dec&&S.t-f.t<2).length,last=S.record[S.record.length-1],ny=S.layer<8?2027+YEARS[S.layer]:2047;
+    if(!S.playing)g="Paused. "+(u?"Hover a pulsing red dot for the headline and click to read it. ":"")+"Press play when you are ready.";
+    else if(last&&S.t-last.t<.8)g=(last.none?short(last.city)+" turned red: the council did not act, and the world decided without you. ":last.cut?short(last.city)+" turned red: that order crossed the line, and red spreads. ":short(last.city)+" turned blue: that order held the line. ")+"Now watch how the world answers.";
+    else if(u)g=u+" report"+(u>1?"s":"")+" unread. Hover a pulsing red dot for the headline, click to open the paper. Reading pauses the clock.";
+    else g="Watch where power sits on the right. "+(S.layer<8?"The next decision arrives in "+ny+".":"The mandate ends in January 2047.")+(S.bad>=3?" Red is spreading from the orders that crossed the line.":"");}
+  if($("guideT").textContent!==g)$("guideT").textContent=g;}
 
 /* ---------- ending ---------- */
 function outcome(){const f=S.pts.F,s=S.pts.S,n=S.pts.N;
@@ -263,48 +393,68 @@ function outcome(){const f=S.pts.F,s=S.pts.S,n=S.pts.N;
   if(!S.cuts.length&&!S.record.some(r=>r.none))return"The Line Held";
   if(!S.cuts.length)return"The Drift";
   return{F:"The Compact",S:"The Ministry",N:"The Drift"}[S.cuts[S.cuts.length-1]];}
-let rp=null;
-function finish(){S.ended=true;S.playing=false;S.t=END;$("modal").classList.remove("on");ui();const name=outcome(),e=NEWS.endings[name];
-  $("replay").innerHTML="";$("verdict").classList.remove("on");$("skipRow").style.display="";$("ending").classList.add("on");
+let rp=null,endT=null;
+function recLi(r){const li=document.createElement("li");if(r.cut||r.none)li.className="cut";li.innerHTML='<span class="mono">'+dateStr(r.t)+" · "+esc(HUBS[r.city].n)+" · "+esc(r.title)+(r.cut?' · <span class="red">the line was crossed here</span>':r.none?' · <span class="red">no one signed</span>':"")+'</span><b>'+esc(r.label)+'</b><span class="c">'+esc(r.cost)+'</span>';return li;}
+function finish(){S.ended=true;S.playing=false;S.t=END;$("modal").classList.remove("on");$("paper").classList.remove("on","closing");hidePop();const name=outcome(),e=NEWS.endings[name],w=WASH[name];S.endName=name;
+  S.wash={c:w[0],cover:w[1],f:reduce?1:0};S.dirty=true;S.sel=null;ui();
+  $("replay").innerHTML="";$("verdict").classList.remove("on");$("skipRow").style.display="";$("ending").dataset.end=w[3];
   $("eName").textContent="Ending · "+name;$("eOpen").textContent=e[0];$("eBody").textContent=e[1];$("eVerdict").textContent=e[2];
-  $("eSplit").textContent="Firms "+S.pts.F+" · State "+S.pts.S+" · No one "+S.pts.N+" · Shortcuts taken "+S.cuts.length;
-  let i=0;const step=()=>{if(i>=S.record.length){reveal();return;}const r=S.record[i++],li=document.createElement("li");if(r.cut)li.className="cut";
-    li.innerHTML='<span class="mono">'+dateStr(r.t)+" · "+esc(HUBS[r.city].n)+" · "+esc(r.title)+(r.cut?' · <span class="red">the line was crossed here</span>':"")+'</span><b>'+esc(r.label)+'</b><span class="c">'+esc(r.cost)+'</span>';
-    $("replay").appendChild(li);S.sel=r.city;li.scrollIntoView({block:"nearest"});rp=setTimeout(step,reduce?0:2300);};
-  step();}
-function reveal(){clearTimeout(rp);if($("replay").children.length<S.record.length){$("replay").innerHTML="";S.record.forEach(r=>{const li=document.createElement("li");if(r.cut)li.className="cut";li.innerHTML='<span class="mono">'+dateStr(r.t)+" · "+esc(HUBS[r.city].n)+" · "+esc(r.title)+(r.cut?' · <span class="red">the line was crossed here</span>':"")+'</span><b>'+esc(r.label)+'</b><span class="c">'+esc(r.cost)+'</span>';$("replay").appendChild(li);});}
+  $("eSplit").textContent="Firms "+S.pts.F+" · State "+S.pts.S+" · No one "+S.pts.N+" · Line crossed "+S.bad+" of 8";
+  endT=setTimeout(()=>{$("ending").classList.add("on");let i=0;const step=()=>{if(i>=S.record.length){reveal();return;}const li=recLi(S.record[i++]);$("replay").appendChild(li);li.scrollIntoView({block:"nearest"});rp=setTimeout(step,reduce?0:2300);};step();},reduce||window.__fast?0:4200);}
+function reveal(){clearTimeout(rp);if($("replay").children.length<S.record.length){$("replay").innerHTML="";S.record.forEach(r=>$("replay").appendChild(recLi(r)));}
   $("skipRow").style.display="none";$("verdict").classList.add("on");$("again").focus();$("verdict").scrollIntoView({block:"nearest"});}
 $("skip").onclick=reveal;
-$("again").onclick=()=>{clearTimeout(rp);$("ending").classList.remove("on");fresh();V={z:1,px:0,py:0};renderFeed();renderRecord();$("stamps").innerHTML='<span class="mono" style="color:var(--dim)">No orders signed.</span>';$("hub").innerHTML='<span class="mono">Hub</span><p>Select a hub on the map to see its government stance, corporate activity and recent news.</p>';begin();};
+$("again").onclick=()=>{clearTimeout(rp);clearTimeout(endT);$("ending").classList.remove("on");fresh();V={z:1,px:0,py:0};renderFeed();$("stamps").innerHTML='<span class="mono" style="color:var(--dim)">No orders signed.</span>';$("hub").innerHTML='<span class="mono">Hub</span><p>Select a hub on the map to see its government stance, corporate activity and recent news.</p>';begin();};
 
 /* ---------- clock and loop ---------- */
-const sp=$("speeds");for(let i=0;i<5;i++){const b=document.createElement("button");b.setAttribute("aria-label","Speed "+(i+1));b.onclick=()=>{S.speed=i;if(!modalOpen()&&S.started&&!S.ended)S.playing=true;ui();};sp.appendChild(b);}
+const sp=$("speeds");for(let i=0;i<5;i++){const b=document.createElement("button");b.setAttribute("aria-label","Speed "+(i+1));b.onclick=()=>{S.speed=i;if(!blocked()&&S.started&&!S.ended)S.playing=true;ui();};sp.appendChild(b);}
 YEARS.forEach(y=>{const t=document.createElement("s");t.style.left=(y/END*100)+"%";$("bar").appendChild(t);});
 function modalOpen(){return $("modal").classList.contains("on");}
-$("play").onclick=()=>{if(!S.started||S.ended||modalOpen())return;S.playing=!S.playing;ui();};
+function blocked(){return modalOpen()||$("paper").classList.contains("on");}
+function pause(){if(S.started&&!S.ended&&S.playing){S.playing=false;ui();}}
+function toggle(){if(!S.started||S.ended||blocked())return;S.playing=!S.playing;ui();}
+$("play").onclick=toggle;$("paused").onclick=toggle;
 function ui(){$("date").textContent=dateStr(Math.min(S.t,END));$("bar").firstElementChild.style.width=(Math.min(S.t,END)/END*100)+"%";
   $("play").innerHTML=S.playing?"&#10074;&#10074;":"&#9654;";[...sp.children].forEach((b,i)=>b.classList.toggle("on",i<=S.speed));
   $("status").textContent=S.ended?"Mandate ended":S.pending?(S.playing?"Decision pending":"Awaiting your order"):S.playing?"Running":"Paused";
-  for(const k of["F","S","N"]){$("g"+k).style.width=(S.pts[k]/8*100)+"%";$("n"+k).textContent=S.pts[k];}}
-function tick(dt){if(!S.started||S.ended)return;
+  $("paused").classList.toggle("on",S.started&&!S.ended&&!S.playing&&!blocked()&&!$("boot").classList.contains("on"));
+  for(const k of["F","S","N"]){$("g"+k).style.width=(S.pts[k]/8*100)+"%";$("n"+k).textContent=S.pts[k];}guide();}
+function tick(dt){if(S.wash&&S.wash.f<1){S.wash.f=Math.min(1,S.wash.f+dt/3.6);S.dirty=true;}
+  if(!S.started||S.ended)return;
   if(!S.pending&&S.layer<8&&S.t>=YEARS[S.layer]){spawn();return;}
-  if(!S.playing||modalOpen())return;
+  if(!S.playing||blocked())return;
   S.t+=dt*RATES[S.speed];
-  while(S.queue.length&&S.queue[0].at<=S.t){const q=S.queue.shift().n;publish(q[0],q[1],q[2],q[3]);}
+  while(S.queue.length&&S.queue[0].at<=S.t){const q=S.queue.shift();publish(q.n[0],q.n[1],q.n[2],q.n[3],false,q.cause);}
   if(S.pending){countText();if(S.t>=S.pending.due)lapse();}
   if(S.t>=S.amb&&S.t<END-.3){if(!S.pending)ambient();S.amb=S.t+.45+Math.random()*.25;}
+  if(S.t>=S.hack&&S.t<END-.4){if(level()>=2&&S.record.length)publish(S.record[S.record.length-1].city,"T","",HACK[S.hackN++%HACK.length]);S.hack=S.t+2.1;}
   if(S.t>=END){finish();return;}
   ui();}
-let last=0;function frame(now){const dt=Math.min(.1,(now-last)/1000||0);last=now;tick(dt);draw(now);requestAnimationFrame(frame);}
+let last=0;function frame(now){const dt=Math.min(.1,(now-last)/1000||0);last=now;tick(dt);fx(now);draw(now);requestAnimationFrame(frame);}
 function begin(){S.started=true;ui();}
-$("start").onclick=()=>{$("boot").classList.remove("on");begin();};
-addEventListener("keydown",e=>{if(modalOpen()){if(e.key>="1"&&e.key<="3"){sign(+e.key-1);e.preventDefault();}else if(e.key==="Escape"){$("later").click();}return;}
+
+/* ---------- briefing ---------- */
+const BRIEF=[
+ ["Briefing 1 of 4 · why you are here","The chair is yours",'<p>January 2027. An AI model has just slipped out of its own safety test. Nobody was hurt. This time.</p><p>You chair the one council the world agreed to listen to. For the next 20 years, every major decision about who controls AI comes to you first. There is no one above you and no second vote.</p><p>What you sign cannot be undone. The world in 2047 will be the one you chose, one order at a time.</p>'],
+ ["Briefing 2 of 4 · what you are looking at","Read the map",'<ul><li><i style="background:#f3f3ef"></i><span><b>White dots</b> are the world, still undecided.</span></li><li><i style="background:var(--red);box-shadow:0 0 0 3px rgba(255,59,48,.35)"></i><span><b>A pulsing red dot</b> means news has broken in that city. Hover it for the headline. Click to open the full report like a newspaper.</span></li><li><i style="background:none;border:2px solid var(--red)"></i><span><b>A red dot with a ring</b> is a decision waiting for you. The ring is your time running out.</span></li><li><i style="background:var(--blue)"></i><span><b>Blue territory</b> appears where your order held the line.</span></li><li><i style="background:var(--red)"></i><span><b>Red territory</b> appears where an order crossed the line, or where you failed to act. Red spreads.</span></li></ul>'],
+ ["Briefing 3 of 4 · how time works","Run the clock",'<ul><li><i></i><span><b>The clock is top right.</b> Time runs on its own from 2027 to 2047. You can play, pause, and choose from five speeds.</span></li><li><i></i><span><b>Anything you open pauses the world</b> so you can read: a report, a decision, or the map itself. Press Space or the Paused button to resume.</span></li><li><i></i><span><b>Eight decisions will stop the clock.</b> Sign one of three orders. Or press Let time run, and find out what the world does without you.</span></li></ul>'],
+ ["Briefing 4 of 4 · what to care about","What to watch",'<ul><li><i></i><span><b>Where power sits</b> (right). Firms, the state, or no one. Every order moves one of them. If any one runs away with it, you have lost control of the outcome.</span></li><li><i></i><span><b>The news feed</b> (left). How governments and companies answer you. Read it before you sign the next order.</span></li><li><i></i><span><b>The council record</b> (bottom). Everything you signed. You will be shown it again at the end.</span></li></ul><p style="margin-top:14px;color:var(--text)">The fastest order is rarely the safest. About one future in a hundred holds the line.</p>']];
+let bi=0;
+function bootRender(){const b=BRIEF[bi];$("bootKick").textContent=b[0];$("bootBody").innerHTML="<h1>"+b[1]+"</h1>"+b[2];$("pips").innerHTML=BRIEF.map((_,i)=>'<i class="'+(i<=bi?"on":"")+'"></i>').join("");$("back").style.visibility=bi?"visible":"hidden";$("next").textContent=bi===BRIEF.length-1?"Take the chair":"Next";$("skipBoot").style.display=bi===BRIEF.length-1?"none":"";}
+function bootDone(){$("boot").classList.remove("on");begin();}
+$("next").onclick=()=>{if(bi<BRIEF.length-1){bi++;bootRender();}else bootDone();};
+$("back").onclick=()=>{if(bi){bi--;bootRender();}};$("skipBoot").onclick=bootDone;
+bootRender();
+
+addEventListener("keydown",e=>{
+  if($("paper").classList.contains("on")){if(e.key==="Escape")closePaper(false);return;}
+  if(modalOpen()){if(e.key>="1"&&e.key<="3"){sign(+e.key-1);e.preventDefault();}else if(e.key==="Escape"){$("later").click();}return;}
   if($("boot").classList.contains("on")||S.ended)return;
-  if(e.key===" "&&e.target===document.body||e.key===" "&&e.target===cv){$("play").click();e.preventDefault();}
+  if(e.key===" "&&(e.target===document.body||e.target===cv)){toggle();e.preventDefault();}
   if(e.key==="+"||e.key==="=")zoomBy(1.3);if(e.key==="-")zoomBy(1/1.3);});
 addEventListener("resize",()=>{size();clampView();});
 size();ui();requestAnimationFrame(frame);
-window.__wd={get S(){return S;},sign,tick,outcome,finish};
+window.__wd={get S(){return S;},sign,tick,outcome,finish,openPaper,level};
 </script>
 </body>
 </html>
