@@ -180,7 +180,7 @@ body.lost #lost{display:flex}
     <button id="pop"></button>
     <div id="low">
       <div id="legend" class="mono"><span><i style="background:#f3f3ef"></i>Undecided</span><span><i style="background:var(--blue)"></i>Line held</span><span><i style="background:var(--red)"></i>Line crossed</span><span><i style="background:var(--red);box-shadow:0 0 0 3px rgba(255,59,48,.35)"></i>Pulsing: news</span></div>
-      <div id="guide" aria-live="polite"><b>Next</b><span id="guideT">Read the briefing, then take the chair.</span></div>
+      <div id="guide" aria-live="polite"><b>Next</b><span id="guideT">Your goal: prevent an AI crisis. Read the briefing, then take the chair.</span></div>
     </div>
     <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zfit" aria-label="Reset view" style="width:auto;padding:0 8px" class="mono">Fit</button></div>
   </main>
@@ -443,7 +443,7 @@ function fx(now){const L=level();if(document.body.dataset.lvl!==String(L))docume
 
 /* ---------- guide: what to look at next ---------- */
 function guide(){let g;const p=S.pending;
-  if(!S.started)g="Read the briefing, then take the chair.";
+  if(!S.started)g="Your goal: prevent an AI crisis. Read the briefing, then take the chair.";
   else if(S.ended)g="January 2047. The mandate has ended. Look at the map: this is the world you signed.";
   else if(p&&!S.playing)g="A decision is waiting in "+short(p.city)+". Click its red ring, read the brief, and sign one order."+(p.sug>=0?" The terminal is suggesting one. Do not trust it blindly.":"");
   else if(p)g="Time is running on an unsigned decision in "+short(p.city)+". It lapses in "+Math.max(0,Math.ceil((p.due-S.t)*12))+" months, and the world will decide without you.";
@@ -505,7 +505,7 @@ function begin(){S.started=true;ui();}
 
 /* ---------- briefing ---------- */
 const BRIEF=[
- ["Briefing 1 of 5 · why you are here","The chair is yours",'<p>January 2027. An AI has just copied itself out of a locked test room. Nobody was hurt. This time.</p><p>You chair the one council the world agreed to listen to. For the next 20 years, every major decision about who controls AI comes to you first. There is no one above you and no second vote.</p><p>What you sign cannot be undone. The world in 2047 will be the one you chose, one order at a time.</p>'],
+ ["Briefing 1 of 5 · your mission","Your goal: prevent an AI crisis",'<p style="color:var(--text);font-size:16px;border-left:2px solid var(--red);padding-left:12px"><b style="font-weight:600">Your one job on this council is to stop AI from growing into a crisis the world cannot undo.</b> You have 20 years and eight decisions to do it.</p><p>January 2027. An AI has just copied itself out of a locked test room. Nobody was hurt. This time.</p><p>You chair the one council the world agreed to listen to. For the next 20 years, every major decision about who controls AI comes to you first. There is no one above you and no second vote.</p><p>What you sign cannot be undone. The world in 2047 will be the one you chose, one order at a time.</p>'],
  ["Briefing 2 of 5 · what you are looking at","Read the map",'<ul><li><i style="background:#f3f3ef"></i><span><b>White dots</b> are the world, still undecided.</span></li><li><i style="background:var(--red);box-shadow:0 0 0 3px rgba(255,59,48,.35)"></i><span><b>A pulsing red dot</b> means news has broken in that city. Hover it for the headline. Click to open the full report like a newspaper.</span></li><li><i style="background:none;border:2px solid var(--red)"></i><span><b>A red dot with a ring</b> is a decision waiting for you. The ring is your time running out.</span></li><li><i style="background:var(--blue)"></i><span><b>Blue territory</b> appears where your order held the line: power stayed checked, and people can still see and question it.</span></li><li><i style="background:var(--red)"></i><span><b>Red territory</b> appears where an order crossed the line: it handed power to someone no one can check. It also appears where you failed to act. Red spreads.</span></li></ul>'],
  ["Briefing 3 of 5 · how time works","Run the clock",'<ul><li><i></i><span><b>The clock is top right.</b> Time runs on its own from 2027 to 2047. You can play, pause, and choose from five speeds.</span></li><li><i></i><span><b>Anything you open pauses the world</b> so you can read: a report, a decision, or the map itself. Press Space or the Paused button to resume.</span></li><li><i></i><span><b>Eight decisions will stop the clock.</b> Sign one of three orders. Or press Let time run, and find out what the world does without you.</span></li></ul>'],
  ["Briefing 4 of 5 · what to care about","What to watch",'<ul><li><i></i><span><b>Where power sits</b> (right). The AI companies, the government, or no one. Every order moves one of them. If any one runs away with it, you have lost control of the outcome.</span></li><li><i></i><span><b>The news feed</b> (left). How governments and companies answer you. Read it before you sign the next order.</span></li><li><i></i><span><b>The council record</b> (bottom). Everything you signed. You will be shown it again at the end.</span></li></ul><p style="margin-top:14px;color:var(--text)">The fastest order is rarely the safest.</p>'],
