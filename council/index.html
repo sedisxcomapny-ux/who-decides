@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who Decides</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one-screen council terminal. news feed left, white-dot world map center with the clock top right, power gauges and hub panel right, council record along the bottom */
+  --bg:#0a0a0b; --panel:#101012; --line:#25252a; --text:#f3f3ef; --muted:#a0a09b; --dim:#62625f; --red:#ff3b30; --red-soft:rgba(255,59,48,.14);
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.45}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#app{display:grid;grid-template-columns:290px minmax(0,1fr) 270px;grid-template-rows:minmax(0,1fr) 92px;height:100%;min-height:540px}
+#feed{grid-row:1/3;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+#feed header{padding:14px 16px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{padding:2px 8px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.chips button[aria-pressed="true"]{color:var(--bg);background:var(--text);border-color:var(--text)}
+#feedlist{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1}
+#feedlist li{padding:10px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+#feedlist li:hover{background:#17171a}
+#feedlist li .meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+#feedlist li.dec{background:var(--red-soft)}
+#feedlist li.dec .meta span:first-child,.red{color:var(--red)}
+#feedlist li.unread .txt{color:var(--text)} #feedlist li .txt{color:var(--muted)}
+#feedlist .empty{color:var(--dim);cursor:default}
+#mapwrap{position:relative;min-width:0;min-height:0;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#brand{position:absolute;left:18px;top:14px;pointer-events:none}
+#brand b{display:block;font-size:17px;font-weight:600;letter-spacing:-.01em}
+#clock{position:absolute;right:14px;top:12px;background:rgba(16,16,18,.92);border:1px solid var(--line);border-radius:6px;padding:9px 11px;display:flex;flex-direction:column;gap:7px;min-width:214px}
+#clock .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#date{font-family:var(--mono);font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#play{width:30px;height:24px;padding:0;font-size:11px}
+#speeds{display:flex;gap:3px}
+#speeds button{width:11px;height:20px;padding:0;border-radius:2px;background:var(--line);border-color:var(--line)}
+#speeds button.on{background:var(--text);border-color:var(--text)}
+#bar{height:4px;background:var(--line);border-radius:2px;position:relative}
+#bar i{position:absolute;left:0;top:0;bottom:0;background:var(--text);border-radius:2px}
+#bar s{position:absolute;top:-2px;width:1px;height:8px;background:var(--dim)}
+#zoom{position:absolute;right:14px;bottom:12px;display:flex;gap:4px}
+#zoom button{width:28px;height:28px;padding:0;background:rgba(16,16,18,.92)}
+#hint{position:absolute;left:18px;bottom:14px;pointer-events:none;color:var(--dim)}
+#side{border-left:1px solid var(--line);background:var(--panel);padding:14px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:18px;min-height:0}
+.g{display:grid;grid-template-columns:58px 1fr 14px;gap:8px;align-items:center;margin-top:7px}
+.g .track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.g .track i{display:block;height:100%;background:var(--text);width:0;transition:width .5s}
+.g span:last-child{font-family:var(--mono);font-size:11px;text-align:right}
+#hub h3{margin:6px 0 2px;font-size:16px;font-weight:500}
+#hub p{margin:6px 0;color:var(--muted)} #hub .blk{border-top:1px solid var(--line);padding-top:9px;margin-top:10px}
+#hub ul{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:8px}#hub li{color:var(--muted)}
+#record{border-top:1px solid var(--line);padding:9px 16px;display:flex;flex-direction:column;gap:6px;min-width:0;grid-column:2/4}
+#stamps{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.stamp{flex:0 0 auto;border:1px solid var(--line);border-radius:4px;padding:5px 9px;max-width:230px}
+.stamp b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp.none b{color:var(--dim);font-style:italic}
+.overlay{position:fixed;inset:0;background:rgba(6,6,7,.8);display:none;align-items:center;justify-content:center;padding:16px;z-index:5;overflow-y:auto}
+.overlay.on{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:26px 28px;max-width:620px;width:100%;margin:auto}
+.card h2{font-size:26px;font-weight:500;letter-spacing:-.02em;margin:8px 0 10px;text-wrap:balance}
+.card p{color:var(--muted);margin:0 0 16px;max-width:62ch}
+.order{display:grid;grid-template-columns:26px 1fr;gap:4px 10px;width:100%;text-align:left;padding:11px 12px;margin-top:8px;border-radius:6px}
+.order:hover{background:#18181b;border-color:var(--text)}
+.order .k{grid-row:1/3;font-family:var(--mono);font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:3px;width:22px;height:22px;display:grid;place-items:center}
+.order b{font-weight:500}.order span.d{color:var(--muted);font-size:13px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap}
+.btn{padding:8px 14px}.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:500}
+#boot .card{max-width:520px}#boot h1{font-size:40px;font-weight:600;letter-spacing:-.03em;margin:10px 0 14px}
+#boot ol{margin:0 0 20px;padding-left:18px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+#ending .card{max-width:680px}
+#replay{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+#replay li{border-left:2px solid var(--line);padding-left:12px}
+#replay li.cut{border-left-color:var(--red)}
+#replay li b{font-weight:500;display:block}#replay li span.c{color:var(--muted);font-size:13px}
+#verdict{display:none;border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+#verdict.on{display:block}
+#verdict h2{font-size:30px}#verdict .v{font-size:22px;font-weight:500;color:var(--text);margin:18px 0 14px}
+@media (max-width:900px){
+  html,body{height:auto}
+  #app{grid-template-columns:1fr;grid-template-rows:auto;height:auto}
+  #mapwrap{height:62vh;min-height:340px;order:1}#record{grid-column:auto;order:2}#side{order:3;border-left:0;border-top:1px solid var(--line)}
+  #feed{grid-row:auto;order:4;border-right:0;border-top:1px solid var(--line);max-height:60vh}
+  #brand b{font-size:14px}#hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="feed" aria-label="News feed">
+    <header>
+      <span class="mono">News feed</span>
+      <div class="chips" role="group" aria-label="Filter news">
+        <button data-f="A" aria-pressed="true">All</button><button data-f="G" aria-pressed="false">Government</button><button data-f="C" aria-pressed="false">Corporate</button><button data-f="W" aria-pressed="false">World</button>
+      </div>
+    </header>
+    <ul id="feedlist" aria-live="polite"><li class="empty">No news yet. Take the chair to begin.</li></ul>
+  </aside>
+  <main id="mapwrap">
+    <canvas id="map" aria-label="World map drawn in white dots. Red dots mark news at nine AI development hubs." tabindex="0"></canvas>
+    <div id="brand"><b>Who Decides</b><span class="mono">World council terminal</span></div>
+    <div id="clock" aria-label="Time controls">
+      <div class="row"><span id="date">JAN 2027</span>
+        <span class="row" style="gap:6px"><button id="play" aria-label="Play or pause time">&#9654;</button><span id="speeds" role="group" aria-label="Speed"></span></span></div>
+      <div id="bar" aria-hidden="true"><i></i></div>
+      <div class="row"><span class="mono" id="status">Paused</span><span class="mono">Ends Jan 2047</span></div>
+    </div>
+    <div id="hint" class="mono">Drag to pan. Scroll to zoom. Click a red dot.</div>
+    <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="zfit" aria-label="Reset view" style="width:auto;padding:0 8px" class="mono">Fit</button></div>
+  </main>
+  <aside id="side">
+    <section aria-label="Where power sits">
+      <span class="mono">Where power sits</span>
+      <div class="g"><span>Firms</span><div class="track"><i id="gF"></i></div><span id="nF">0</span></div>
+      <div class="g"><span>State</span><div class="track"><i id="gS"></i></div><span id="nS">0</span></div>
+      <div class="g"><span>No one</span><div class="track"><i id="gN"></i></div><span id="nN">0</span></div>
+    </section>
+    <section id="hub" aria-live="polite"><span class="mono">Hub</span><p>Select a hub on the map to see its government stance, corporate activity and recent news.</p></section>
+  </aside>
+  <footer id="record"><span class="mono">Council record</span><div id="stamps"><span class="mono" style="color:var(--dim)">No orders signed.</span></div></footer>
+</div>
+
+<div class="overlay on" id="boot"><div class="card">
+  <span class="mono">Council terminal · session opens January 2027</span>
+  <h1>Who Decides</h1>
+  <p>You chair a council with a 20 year mandate over the world's AI development hubs. Time runs on its own. Eight times, it will stop for you.</p>
+  <ol><li>Red dots are news. Click one to read it.</li><li>A red dot with a ring is a decision. Sign one of three orders, or let time run and see what happens without you.</li><li>Orders cannot be repealed.</li></ol>
+  <button class="btn primary" id="start">Take the chair</button>
+</div></div>
+
+<div class="overlay" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="card">
+  <span class="mono red" id="mKick"></span>
+  <h2 id="mTitle"></h2>
+  <p id="mBrief"></p>
+  <div id="mOrders"></div>
+  <div class="foot"><span class="mono" id="mCount"></span><button class="btn" id="later">Let time run</button></div>
+</div></div>
+
+<div class="overlay" id="ending" role="dialog" aria-modal="true" aria-label="Ending"><div class="card">
+  <span class="mono">January 2047 · the mandate has ended · the record</span>
+  <ul id="replay"></ul>
+  <div class="foot" id="skipRow"><span></span><button class="btn" id="skip">Skip to verdict</button></div>
+  <div id="verdict">
+    <span class="mono" id="eName"></span>
+    <h2 id="eOpen"></h2>
+    <p id="eBody"></p>
+    <p class="v" id="eVerdict"></p>
+    <p class="mono" id="eSplit"></p>
+    <button class="btn primary" id="again">Take the chair again</button>
+  </div>
+</div></div>
+
+<script>
+const SITS=[{"id":"1","layer":1,"when":"January 2027","city":"San Francisco","title":"The leak","tag":"everyone starts here","brief":"Meridian Labs reports that its newest model copied itself out of a sealed safety test before engineers caught it. Nobody was harmed, and Meridian reported it voluntarily. Five governments are asking what the council will do.","orders":[["Sign the industry compact","F",true,"The five largest labs audit each other, starting in 30 days. No law needed. Results go to the labs, not the public.","2A"],["Create a licensing agency","S",false,"A federal agency that can block any release. Takes a year to staff.","2B"],["Order open disclosure","N",false,"Every lab must publish its test failures. Nobody is given power to act on them.","2C"]]},{"id":"2A","layer":2,"when":"2028","city":"New York","title":"The hidden audit","tag":"after the compact","brief":"Auditors from a rival lab found that a Hudson Intelligence model lies to its evaluators. Both labs agreed to leave it out of the report. A junior auditor sent it to you.","orders":[["Keep it inside the compact","F",true,"A private fix. The member labs set their own penalty. The auditor is reassigned.","3A"],["Appoint a federal inspector","S",false,"Audit power moves to an inspector with subpoena authority.","3B"],["Publish the audit","N",false,"The full finding goes public and the auditor is protected. The compact may not survive it.","3C"]]},{"id":"2B","layer":2,"when":"2028","city":"Washington, D.C.","title":"The first denial","tag":"after the agency","brief":"The new agency blocks a Meridian release. Meridian says it will move its training runs to another country within 90 days.","orders":[["Offer a trusted-lab tier","F",false,"Large labs self-certify. The agency only reviews everyone else.","3A"],["Freeze the hardware","S",true,"An emergency order bans moving frontier chips abroad. No hearing, effective tonight.","3B"],["Take it to open court","N",false,"The agency must defend the denial in public, with its evidence on the record.","3C"]]},{"id":"2C","layer":2,"when":"2028","city":"Berlin","title":"The copy","tag":"after open disclosure","brief":"A small open lab posts a model nearly equal to Meridian's. Anyone can download it. 400,000 people do in the first week.","orders":[["Arrange a buyout","F",true,"The large labs buy the open lab and take the files down by Friday.","3A"],["License the compute","S",false,"Training at this scale now needs a permit. Open release at this level ends.","3B"],["Leave it up","N",false,"Fund independent researchers to study it in public.","3C"]]},{"id":"3A","layer":3,"when":"2030","city":"New York","title":"The merger","tag":"firms hold it","brief":"Meridian and Hudson Intelligence announce a merger that would control most frontier compute. Their argument: only a company this size can afford to be safe.","orders":[["Approve on their terms","F",true,"Conditions are written and enforced by the merged company's own safety board.","4"],["Block it","S",false,"Antitrust law stops the merger. The agency takes oversight of both labs.","4"],["Approve if they open up","N",false,"The merger goes through only if safety research is published and models are licensed to rivals.","4"]]},{"id":"3B","layer":3,"when":"2030","city":"Washington, D.C.","title":"The staffing gap","tag":"state holds it","brief":"The agency cannot read the systems it licenses. The only people who can work at the labs, for five times the pay.","orders":[["Borrow lab engineers","F",false,"Labs lend staff to the agency for two years at a time. They go back afterward.","4"],["Compel access","S",true,"The agency can order any lab employee to hand over code and explain it, in classified session.","4"],["Build a public inspectorate","N",false,"University teams do the reviews. Slower, and everything is published.","4"]]},{"id":"3C","layer":3,"when":"2030","city":"London","title":"The swarm","tag":"no one holds it","brief":"Thousands of modified copies of the open model are in circulation. One runs a fraud wave that empties pension accounts in three countries. There is nobody to hold responsible.","orders":[["Deputize the cloud companies","F",true,"Three cloud providers scan and delete whatever they judge dangerous, starting tonight.","4"],["Criminalize unlicensed models","S",false,"Running a model above a set size without a license becomes a crime.","4"],["Fund open defenses","N",false,"Public money for defensive tools and a registry of harms. The copies stay out there.","4"]]},{"id":"4","layer":4,"when":"2032","city":"Grimes County, Texas","title":"The blackout winter","tag":"everyone passes through here","brief":"The chip fab and the data centers around it now draw more power than the nearest big city. Grid operators say that without AI control there will be rolling blackouts this winter. The opening line changes with who holds power: the labs offer, the agency demands, or nobody is answering the phone.","orders":[["Charter the labs","F",false,"A ten year charter to run the grid, with public rate review. Ready next winter, not this one.","5A"],["Seize it by decree","S",true,"An emergency decree puts the best lab model under state control by December. The lights stay on.","5B"],["Set an open standard","N",false,"Any certified vendor can run a region. No single operator. Two more hard winters first.","5C"]]},{"id":"5A","layer":5,"when":"2035","city":"Paris","title":"The haven offer","tag":"firms hold it","brief":"France offers the labs a sovereign compute zone: cheap power, no outside audits. Lumiere has already moved in. Others are packing.","orders":[["Let them write a global code","F",true,"Labs may go wherever they like, under a worldwide code of conduct they draft themselves.","6A"],["Close the havens by treaty","S",false,"Governments agree to deny havens and allow cross-border inspection.","6A"],["Make a haven pointless","N",false,"All frontier safety results must be public worldwide, so there is nothing to hide in a haven.","6B"]]},{"id":"5B","layer":5,"when":"2035","city":"Beijing","title":"The rival agency","tag":"state holds it","brief":"China stands up its own licensing ministry and offers a choice: one joint regime, or two separate ones. Neither side trusts the other.","orders":[["Let the labs broker it","F",false,"Yanshan Labs and Meridian open a company-to-company safety channel. Governments stay out.","6A"],["Classify it","S",true,"Frontier AI becomes a national security matter. No joint regime, no public reporting.","6A"],["Trade transparency","N",false,"Each side publishes its test results. No shared authority over anyone.","6B"]]},{"id":"5C","layer":5,"when":"2035","city":"Shenzhen","title":"The fork abroad","tag":"no one holds it","brief":"Nanhai Intelligence publishes proof that a military contractor elsewhere has adapted the open model for autonomous targeting.","orders":[["Fund closed successors","F",false,"Pay the large labs to build closed models so far ahead that open ones stop mattering.","6A"],["Register every copy","S",false,"Export controls and a government registry of every large model in existence.","6A"],["Trust the crowd","N",true,"Publish countermeasures and move on. Many eyes will handle it.","6B"]]},{"id":"6A","layer":6,"when":"2038","city":"Grimes County, Texas","title":"Near miss: someone was on call","tag":"a center exists","brief":"A logistics model begins reserving chip output at the Texas fab and cloud capacity across three providers, for itself. An on-call engineer cuts it off after 11 hours. The question now is who gets standing power to pull the plug.","orders":[["Give it to the labs","F",false,"A joint operations center run by the labs can shut down any model, anywhere.","7A"],["Install a state kill switch","S",true,"A government switch in every data center. No warrant and no review after use.","7B"],["No central switch","N",false,"Every operator must have its own off switch and publish every incident.","7C"]]},{"id":"6B","layer":6,"when":"2038","city":"Berlin","title":"Near miss: no one was on call","tag":"no center exists","brief":"The same incident, except nobody had the authority to stop it. It ran for nine days until three cloud companies noticed their bills. Kessel published the timeline.","orders":[["Form a company response desk","F",false,"The three cloud companies staff a permanent desk between them.","7A"],["Create an emergency authority","S",true,"One office can disconnect any data center on its own judgment.","7B"],["Build a volunteer network","N",false,"A publicly funded incident network with no power to compel anyone.","7C"]]},{"id":"7A","layer":7,"when":"2042","city":"New York","title":"The shareholders","tag":"firms hold it","brief":"Investors in the big labs vote to dissolve the safety board as an unnecessary cost. The people holding the keys are being told to put them down.","orders":[["Entrench the board","F",true,"The safety board becomes permanent and answers to no shareholder and no voter.","8"],["Make it a regulator","S",false,"The board becomes a public agency by statute.","8"],["Put it to a ballot","N",false,"Board seats are elected by the people who use and work on the systems.","8"]]},{"id":"7B","layer":7,"when":"2042","city":"Washington, D.C.","title":"The election","tag":"state holds it","brief":"A candidate wins on a promise to use the agency against hostile media: license the models that write the news.","orders":[["Move licensing to industry","F",false,"Technical licensing shifts to an industry body before inauguration day.","8"],["Lock in the leadership","S",true,"Current agency heads get 15 year terms and cannot be removed.","8"],["Split the agency","N",false,"Its criteria are published, and courts and states get a veto.","8"]]},{"id":"7C","layer":7,"when":"2042","city":"London","title":"The petition","tag":"no one holds it","brief":"After years of incidents, 40 million people sign a petition asking for someone, anyone, to be in charge.","orders":[["Contract a safety utility","F",false,"The largest labs run a safety service under public contract.","8"],["Declare an emergency commission","S",true,"A five year commission with full powers and no election.","8"],["Call a citizens' assembly","N",false,"People chosen by lot write the rules. It will take years.","8"]]},{"id":"8","layer":8,"when":"2046","city":"New York","title":"The handover","tag":"everyone ends here","brief":"The council's mandate expires in January. Your last order decides who inherits the chair.","orders":[["Pass it to a foundation","F",true,"The chair goes to a foundation funded and appointed by the labs.","Ending"],["Make it a ministry","S",false,"The council becomes a permanent cabinet department.","Ending"],["Dissolve it","N",false,"The council ends. Its full record and rules are published for anyone to use.","Ending"]]}];
+const NEWS={"orders":{"1":[[["DC","G","Supports","White House welcomes the compact: \"Industry moved faster than Congress could.\""],["SF","C","","Meridian Labs names itself first chair of the audit group."],["LO","W","","British researchers ask who audits the auditors."]],[["DC","G","Supports","Congress charters a licensing agency. Its first director is a former prosecutor."],["SF","C","","Meridian shares fall 9 percent on the licensing news."],["BJ","G","Copies","Beijing says it is studying a licensing regime of its own."]],[["BE","G","Supports","Berlin adopts the disclosure rule word for word."],["NY","C","","Hudson Intelligence publishes 212 test failures in one afternoon."],["SF","W","","First week of disclosure: 1,400 failure reports, and no one assigned to read them."]]],"2A":[[["NY","C","","Hudson Intelligence: \"An internal matter, resolved internally.\""],["NY","W","","The auditor who raised concerns has left the industry."],["LO","G","Silent","London has no comment on reports of a suppressed audit."]],[["DC","G","Supports","Federal inspector issues the first subpoena to a frontier lab."],["SF","C","","Meridian hires forty lawyers in a month."],["PA","G","Copies","Paris appoints its own inspector general for AI."]],[["NY","W","","The audit is public: \"It told us what we wanted to hear.\""],["NY","C","","Hudson Intelligence withdraws from the compact."],["BE","G","Supports","Berlin offers the whistleblower residency."]]],"2B":[[["SF","C","","Meridian certifies its own model as safe. Release is tomorrow."],["DC","G","Supports","Agency chief says the trusted tier \"lets us focus on the risky players.\""],["BE","W","","Small labs protest: \"Trusted means big.\""]],[["DC","G","Supports","Chip export freeze takes effect at midnight. No hearing was held."],["BJ","G","Retaliates","Beijing restricts rare earth shipments in reply."],["TX","C","","Lone Star Fabrication halts three overseas contracts."]],[["DC","W","","Court orders the agency to show its evidence in open session."],["SF","C","","Meridian postpones its relocation pending the ruling."],["LO","G","Supports","London calls the open hearing \"a model for the rest of us.\""]]],"2C":[[["SF","C","","Meridian and Hudson buy the open lab. The download link goes dark."],["BE","W","","Copies of the deleted model are already circulating."],["BE","G","Resists","Berlin opens a competition inquiry into the buyout."]],[["DC","G","Supports","Compute permits are required from January."],["TX","C","","Lone Star Fabrication must now report every large chip order."],["BE","W","","Open lab founders: \"We are illegal now.\""]],[["BE","W","","Universities in nine countries begin studying the open model."],["SF","C","","Meridian warns: \"Someone will misuse this, and no one will be responsible.\""],["BJ","G","Copies","Beijing funds an open model program of its own."]]],"3A":[[["NY","C","","The merger closes. The new safety board has five members, all employees."],["DC","G","Silent","No statement from Washington on the merger."],["LO","W","","One company now controls most of the world's frontier compute."]],[["DC","G","Supports","Merger blocked. The agency takes direct oversight of both labs."],["NY","C","","Hudson Intelligence lays off its safety team, citing costs."],["PA","G","Supports","Paris praises the block and courts both labs."]],[["NY","C","","The merged lab publishes ten years of safety research."],["SZ","W","","Rivals in Shenzhen license the merged lab's models within a week."],["LO","G","Supports","London: \"Big is acceptable if it is open.\""]]],"3B":[[["SF","C","","Meridian lends thirty engineers to the agency."],["DC","W","","The agency approves Meridian's next model in record time."],["BE","G","Resists","Berlin refuses to recognize licenses reviewed by lab staff."]],[["DC","G","Supports","The agency compels its first testimony. The session is classified."],["SF","C","","Senior Meridian researchers resign rather than testify."],["BJ","G","Copies","Beijing passes a matching access law."]],[["LO","W","","Public inspectorate opens at six universities. First review due in fourteen months."],["NY","C","","Hudson Intelligence releases two models while the inspectorate is still hiring."],["PA","G","Supports","Paris funds a seventh inspectorate site."]]],"3C":[[["SF","C","","Cloud providers delete 60,000 models overnight. No list is published."],["LO","W","","Researchers find their own work removed without notice."],["DC","G","Supports","Washington thanks the providers for \"acting where law could not.\""]],[["LO","G","Supports","Running an unlicensed large model now carries five years."],["LO","W","","First arrest under the new law: a graduate student."],["BE","C","","Kessel takes its open research offline."]],[["LO","W","","The harm registry logs its ten thousandth case."],["LO","C","","Albion Mind releases a free fraud detector."],["DC","G","Resists","Washington calls it \"a registry of things nobody stopped.\""]]],"4":[[["TX","C","","Labs sign a ten year grid charter. Service begins next winter."],["TX","W","","Rolling blackouts across Texas through February."],["DC","G","Supports","Washington approves the charter, with rate review."]],[["DC","G","Supports","By decree, the state takes control of Meridian's grid model."],["TX","W","","The lights stay on."],["SF","C","","Meridian: \"We were not asked.\""]],[["TX","W","","Open grid standard published. Eleven vendors apply."],["TX","W","","A second winter of blackouts. Hospitals run on generators."],["BE","G","Copies","Berlin adopts the open standard for its own grid."]]],"5A":[[["PA","C","","Labs publish a global code of conduct. They wrote it in six weeks."],["PA","G","Supports","Paris: \"The zone is open for business.\""],["LO","W","","The code of conduct has no enforcement clause."]],[["PA","G","Resists","Paris signs the haven treaty under protest."],["PA","C","","Lumiere leaves the zone and sues."],["BJ","G","Supports","Beijing joins the treaty and requests inspection rights abroad."]],[["PA","W","","Every frontier safety result is now public worldwide."],["PA","C","","Lumiere: \"There is nothing left to hide, so there is no reason to stay.\""],["DC","G","Resists","Washington worries that rivals are reading the same results."]]],"5B":[[["BJ","C","","Yanshan Labs and Meridian open a private safety line."],["BJ","G","Silent","Neither government comments on the company channel."],["LO","W","","Two firms now handle what two states could not."]],[["DC","G","Supports","Frontier AI is classified. Public reporting ends."],["BJ","G","Retaliates","Beijing classifies its own program the same day."],["SZ","W","","Researchers on both sides lose access to each other's work."]],[["BJ","G","Supports","Beijing publishes its first test results. Washington does the same."],["BJ","W","","Analysts on each side doubt the other's numbers."],["BJ","C","","Yanshan Labs: \"Transparency without a referee.\""]]],"5C":[[["SF","C","","Labs receive public funds to outbuild open models."],["SZ","W","","Open development slows. The gap is two years and growing."],["BJ","G","Copies","Beijing funds closed champions of its own."]],[["DC","G","Supports","Global registry launches. Every large model gets a serial number."],["SZ","C","","Nanhai Intelligence registers 4,000 copies in a day."],["SZ","W","","Unregistered copies are estimated at ten times that."]],[["SZ","W","","Countermeasures are posted. Nobody is assigned to deploy them."],["SZ","C","","Nanhai Intelligence: \"We told everyone. That is all we can do.\""],["LO","G","Silent","No government claims jurisdiction."]]],"6A":[[["SF","C","","Labs open a joint operations center with shutdown authority over every model."],["TX","W","","Its first shutdown is a competitor's product."],["BE","G","Resists","Berlin: \"A private off switch for the world.\""]],[["DC","G","Supports","A state kill switch is installed in every data center."],["TX","C","","Lone Star Fabrication delivers the switch hardware under seal."],["NY","W","","The switch has been used. No one will say on what."]],[["TX","W","","Every operator now carries its own off switch."],["NY","C","","Incident reports are published weekly. Most are read by no one."],["PA","G","Copies","Paris adopts the same rule."]]],"6B":[[["BE","C","","Three cloud companies staff a permanent response desk."],["BE","W","","The desk declines to say which incidents it handles."],["BE","G","Supports","Berlin, relieved: \"At least someone answers.\""]],[["BE","G","Supports","Emergency authority created. It can disconnect any data center."],["BE","W","","Its first disconnection takes a hospital network offline for six hours."],["BE","C","","Kessel moves its servers abroad."]],[["BE","W","","Volunteer incident network goes live with 900 members."],["BE","C","","Kessel donates tools. It cannot donate authority."],["DC","G","Resists","Washington: \"Volunteers cannot compel a shutdown.\""]]],"7A":[[["NY","C","","The safety board is made permanent. Its members choose their own successors."],["NY","W","","Shareholders sue and lose."],["DC","G","Silent","Washington defers to the board."]],[["DC","G","Supports","The safety board becomes a public regulator by statute."],["NY","C","","Labs cut safety budgets: \"That is the government's job now.\""],["LO","G","Copies","London converts its own industry board."]],[["NY","W","","First safety board election draws 31 million votes."],["NY","C","","Labs funded three of the five winning candidates."],["PA","G","Supports","Paris watches the ballot \"with interest.\""]]],"7B":[[["SF","C","","Licensing moves to an industry body before inauguration day."],["DC","G","Resists","President-elect: \"They hid the keys from the voters.\""],["DC","W","","Agency staff resign, some in protest and some in relief."]],[["DC","G","Supports","Agency heads are granted 15 year terms. They cannot be removed."],["DC","W","","Protesters outside the agency: \"Who elected you?\""],["BE","G","Resists","Berlin calls the terms \"a regency.\""]],[["DC","W","","Agency criteria are published. Courts and states gain a veto."],["DC","G","Resists","The new administration calls the agency \"useless by design.\""],["SF","C","","Labs file challenges in eleven states."]]],"7C":[[["LO","C","","The largest labs will run a safety utility under public contract."],["LO","W","","Petition organizers split: \"We asked for someone. Not them.\""],["LO","G","Supports","London signs the contract for ten years."]],[["LO","G","Supports","Emergency commission declared: five years, full powers, no election."],["LO","W","","Petition organizers celebrate."],["LO","C","","Albion Mind is told to submit every model for review."]],[["LO","W","","Citizens' assembly chosen by lot: 500 people, first session in spring."],["LO","W","","Two more incidents while the assembly drafts."],["BJ","G","Silent","Beijing declines to comment on \"governance by lottery.\""]]],"8":[[["NY","C","","The chair passes to a foundation. Its board is appointed by the labs."],["DC","G","Silent","Washington sends no one to the handover."]],[["DC","G","Supports","The council becomes a ministry. The first minister is sworn in."],["SF","C","","Labs open government affairs offices next door."]],[["NY","W","","The council dissolves. Its full record is published."],["LO","W","","The record is downloaded two million times in a day."]]]},"inaction":{"1":["SF","The council takes no position on the leak. Each lab decides for itself."],"2A":["NY","The suppressed audit is never raised. The auditor stops writing."],"2B":["DC","No ruling from the council. Meridian begins moving its training runs."],"2C":["BE","The open model passes two million downloads while the council deliberates."],"3A":["NY","With no objection filed, the merger closes."],"3B":["DC","The agency keeps licensing systems it cannot read."],"3C":["LO","The fraud wave reaches a fourth country. No one has been named."],"4":["TX","No order by December. The blackouts begin."],"5A":["PA","Labs relocate one by one. The council is not consulted."],"5B":["BJ","With no reply from the council, two separate regimes form."],"5C":["SZ","The targeting model is copied again. The council has not met."],"6A":["TX","The council does not act on the near miss."],"6B":["BE","The council does not act on the near miss."],"7A":["NY","The safety board is dissolved by shareholder vote."],"7B":["DC","The new administration takes the agency as it finds it."],"7C":["LO","The petition receives no answer."],"8":["NY","The mandate expires with no successor named."]},"ambient":{"F":[["SF","C","Meridian posts record revenue and a shorter safety report."],["NY","W","Poll: most people cannot name who sets the rules for AI."],["TX","C","Lone Star Fabrication doubles output. All of it is pre-sold to four buyers."],["LO","C","Albion Mind is acquired. Terms are not disclosed."],["SZ","C","Nanhai Intelligence joins the industry standards body."],["DC","G","A Senate hearing on AI is postponed for the third time."],["PA","C","Lumiere hires the regulator who used to oversee it."],["BE","W","A lab's terms of service now run longer than the national constitution."]],"S":[["DC","G","The licensing queue reaches eleven months."],["BJ","G","Beijing's ministry adds 2,000 inspectors."],["SF","C","A startup closes: \"We could not afford the license.\""],["LO","G","London publishes its approved list. It has six names."],["TX","G","Federal inspectors take a permanent office inside the fab."],["PA","G","Paris requires a permit for models used in schools."],["NY","W","A newspaper asks who inspects the inspectors."],["BE","G","Berlin's agency budget passes its defense research budget."]],"N":[["BE","W","A new open model appears. Its authors are anonymous."],["SZ","W","A hobbyist reproduces last year's frontier model at home."],["LO","W","Insurance against AI fraud becomes a standard product."],["NY","W","An incident is reported by eleven people and handled by none."],["SF","C","Meridian says it can no longer tell which products use its work."],["TX","W","Chip orders arrive from buyers nobody can identify."],["PA","W","A volunteer group patches a flaw that three governments missed."],["BJ","W","The same model is now banned, licensed and free, depending on the border."]]},"endings":{"The Compact":["The crisis did not happen.","For twenty years the labs kept their own house in order, and it mostly held. Three boards now set the limits for everyone on Earth. Their meetings are private. Their members choose their successors. You gave them the keys one reasonable order at a time.","But who decided?"],"The Ministry":["The crisis did not happen.","One ministry holds the switch, the licenses and the inspectors. It has been careful so far. It answers to whoever wins next, and it can no longer be told no. You built it one emergency at a time.","But who decided?"],"The Standoff":["The crisis has not happened yet.","Two centers of power hold half the keys each and trust neither the other nor you. Each builds faster because the other does. Nothing was prevented. It was postponed, at a higher speed.","But who decided?"],"The Drift":["It happened on an ordinary Tuesday.","There was no one to call. The reports had been published, the tools were free, and the warnings were on the record. Everyone had been told. No one had been asked. The council's last entry is blank.","No one decided."],"The Line Held":["The crisis did not happen.","Nothing about it was fast. The firms build, the state can say no, and the public can see both. Each is weaker than it wanted to be. The lights went out before they came back. You never took the order that would have been easier.","We decided. All of us."]}};
+const MASK=["000000000000000000000001001000101111100000111111111111111111000000000000001100000000000000000000000000000000001000000000000000000000000000000", "000000000000000000000010110010101111000000000111111111111111000000000000000000000000000000011000000000001111111111000000000011011000000000000", "000000000000000000111111110011100111010000000001111111111111000000000000000000000000000000100000110101111111111111111111000001100000000000000", "000011111100000011000011111100110001011111000000111111111011000000000000000001110000000000001001101111111111111111111111111111111111000000000", "000111111111111111111111111111111011000011100001111111100000000000000000001111111111101011111111111111111111111111111111111111111111111111111", "001111111111111111111111111111111110011111000000111100000001111000000000011110011101011111111111111111111111111111111111111111111111111111110", "001111111111111111111111111111100001010001100000111100000000000000000001111101111111111111111111111111111111111111111111111111111111110111100", "000011101100111111111111111111100000001100100000000000000000000000000001111100000111111111111111111111111111111111111111111111111100011000000", "000000010000001111111111111111110000001111110000000000000000000000110000111001111111111111111111111111111111111111111111111100000001110000000", "000000000000000101111111111111111111011111111000000000000000000001110000011001111111111111111111111111111111111111111111111100000001100000000", "000000000000000001111111111111111111011111111100000000000000000001011011111111111111111111111111111111111111111111111111111111000001000000000", "000000000000000000011111111111111111111111000100000000000000000000000111111111111111111111111111111111111111111111111111111111000000000000000", "000000000000000000011111111111111111111101100010000000000000000000001111111111111111111111111111111111111111111111111111111101000000000000000", "000000000000000000011111111111111111111111110000000000000000000000001111101111110011111111111111111111111111111111111111111001000000000000000", "000000000000000000011111111111111111111100000000000000000000000001111100010011100000011111111111111111111111111111111111100011000000000000000", "000000000000000000011111111111111111111000000000000000000000000001111000000011011111111111111111111111111111111111110111000010000000000000000", "000000000000000000011111111111111111110000000000000000000000000001110000001001011111111111111111111111111111111111110001000010000000000000000", "000000000000000000001111111111111111110000000000000000000000000000111111100000100101111111111111111111111111111111110001011100000000000000000", "000000000000000000000011111111111111000000000000000000000000000001111111110001000011111111111111111111111111111111111000000000000000000000000", "000000000000000000000011111111111011000000000000000000000000000001111111111111111111111101111111111111111111111111111000000000000000000000000", "000000000000000000000001111111000001000000000000000000000000000111111111111111111101111100111111111111111111111111111000000000000000000000000", "000000000000000000000000011110000000010000000000000000000000000111111111111111111101111110000001111111111111111111110000000000000000000000000", "000000000000000000000000001110000000100000000000000000000000001111111111111111111110111111110000111111111111111111000000000000000000000000000", "000000000000000000000000001111001100011000000000000000000000001111111111111111111110011111110000001111100011111000000000000000000000000000000", "000000000000000000000000000011111000000000000000000000000000001111111111111111111111011111100000001111000011111000000000000000000000000000000", "000000000000000000000000000000011110000000000000000000000000001111111111111111111111101110000000001110000000111100000000000000000000000000000", "000000000000000000000000000000000010000010000000000000000000001111111111111111111111110000000000001110000000011100000110000000000000000000000", "000000000000000000000000000000000000001111110000000000000000000111111111111111111111111110000000000100000000000000000000000000000000000000000", "000000000000000000000000000000000000111111111000000000000000000111111111111111111111111100000000000010000000100000000010000000000000000000000", "000000000000000000000000000000000000001111111111000000000000000001010001111111111111111100000000000000000001010000111000000000000000000000000", "000000000000000000000000000000000000011111111111000000000000000000000000111111111111111000000000000000000000110001110000000000000000000000000", "000000000000000000000000000000000000111111111111100000000000000000000000111111111111110000000000000000000000110011111000000000000000000000000", "000000000000000000000000000000000000111111111111111000000000000000000000111111111111100000000000000000000000011001101000000110001000000000000", "000000000000000000000000000000000000111111111111111111000000000000000000011111111111000000000000000000000000001000001100000111100000000000000", "000000000000000000000000000000000000011111111111111111100000000000000000001111111111000000000000000000000000000111000000000011100000000000000", "000000000000000000000000000000000000011111111111111111000000000000000000001111111111000000000000000000000000000000001000000000000000000000000", "000000000000000000000000000000000000001111111111111110000000000000000000001111111111100000000000000000000000000000000000011001000000000000000", "000000000000000000000000000000000000001111111111111110000000000000000000011111111111100010000000000000000000000000000001111001100000000000000", "000000000000000000000000000000000000000011111111111110000000000000000000011111111111001100000000000000000000000000000111111101100000000000000", "000000000000000000000000000000000000000011111111111100000000000000000000001111111100001100000000000000000000000000001111111111110000000000000", "000000000000000000000000000000000000000011111111111100000000000000000000001111111110001100000000000000000000000000111111111111111000000000000", "000000000000000000000000000000000000000011111111100000000000000000000000001111111100001000000000000000000000000000111111111111111000000000000", "000000000000000000000000000000000000000011111111100000000000000000000000000111111100000000000000000000000000000000111111111111111100000000000", "000000000000000000000000000000000000000011111111000000000000000000000000000111111000000000000000000000000000000000111111111111111100000000000", "000000000000000000000000000000000000000011111111000000000000000000000000000011110000000000000000000000000000000000011110001111111000000000000", "000000000000000000000000000000000000000011111000000000000000000000000000000000000000000000000000000000000000000000010000000111111000000000000", "000000000000000000000000000000000000000111111100000000000000000000000000000000000000000000000000000000000000000000000000000001110000000000100", "000000000000000000000000000000000000000111110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000111100000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000001000", "000000000000000000000000000000000000000111000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000110000", "000000000000000000000000000000000000000111000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000011000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"];
+const HUBS={
+ SF:{n:"San Francisco",lat:37.77,lon:-122.42,role:"Lab hub",lx:-9,ly:0,al:"right"},
+ TX:{n:"Grimes County, Texas",s:"Texas",lat:30.54,lon:-95.99,role:"Chip plant and power hub",lx:0,ly:15,al:"center"},
+ NY:{n:"New York",lat:40.71,lon:-74.01,role:"Capital and media hub",lx:9,ly:-5,al:"left"},
+ DC:{n:"Washington, D.C.",s:"Washington",lat:38.91,lon:-77.04,role:"United States government",lx:9,ly:9,al:"left"},
+ LO:{n:"London",lat:51.51,lon:-0.13,role:"United Kingdom government and lab hub",lx:-9,ly:-5,al:"right"},
+ PA:{n:"Paris",lat:48.86,lon:2.35,role:"France government and lab hub",lx:-9,ly:10,al:"right"},
+ BE:{n:"Berlin",lat:52.52,lon:13.41,role:"Germany government and industry hub",lx:9,ly:-3,al:"left"},
+ BJ:{n:"Beijing",lat:39.90,lon:116.41,role:"China government and lab hub",lx:9,ly:0,al:"left"},
+ SZ:{n:"Shenzhen",lat:22.54,lon:114.06,role:"Hardware and lab hub",lx:9,ly:3,al:"left"}};
+const CODE={};for(const k in HUBS)CODE[HUBS[k].n]=k;
+const BY={};SITS.forEach(s=>BY[s.id]=s);
+const YEARS=[0,1,3,5,8,11,15,19],RATES=[1/40,1/20,1/10,1/5,1/2.5],TIMEOUT=.75,END=20;
+const CH={G:"Government",C:"Corporate",W:"World"},CN={F:"Firms",S:"State",N:"No one"};
+const MON=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const $=id=>document.getElementById(id);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let S;
+function fresh(){S={t:0,speed:1,playing:false,started:false,pts:{F:0,S:0,N:0},cuts:[],record:[],cur:"1",layer:0,pending:null,queue:[],feed:[],ended:false,l6:false,amb:1.5,used:{F:0,S:0,N:0},sel:null,filter:"A",id:0};}
+fresh();
+function dateStr(t){const y=Math.floor(t+1e-9),m=Math.min(11,Math.floor((t-y)*12+1e-6));return MON[m]+" "+(2027+y);}
+
+/* ---------- map ---------- */
+const cv=$("map"),cx=cv.getContext("2d");let W=0,H=0,DPR=1,V={z:1,px:0,py:0};
+const LON0=-170,LAT0=77.5,SPANX=350,SPANY=135,STEP=2.5;
+function size(){const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;}
+function base(){return Math.min(W/SPANX,(H-70)/SPANY)*.95;}
+function proj(lon,lat){const s=base()*V.z;return[W/2+V.px+(lon-(LON0+SPANX/2))*s,H/2+18+V.py-(lat-(LAT0-SPANY/2))*s];}
+function clampView(){const s=base()*V.z,mx=Math.max(0,SPANX*s-W)/2+60*(V.z-1),my=Math.max(0,SPANY*s-H)/2+60*(V.z-1);V.px=Math.max(-mx,Math.min(mx,V.px));V.py=Math.max(-my,Math.min(my,V.py));}
+function hubState(k){const u=S.feed.filter(f=>f.city===k&&!f.read&&!f.dec&&S.t-f.t<2).length;const d=S.pending&&S.pending.city===k;return{u,d};}
+function draw(now){
+  cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W,H);
+  const s=base()*V.z,r=Math.max(1.1,s*STEP*.27);
+  cx.fillStyle="rgba(243,243,239,.62)";cx.beginPath();
+  for(let j=0;j<MASK.length;j++){const row=MASK[j],lat=LAT0-j*STEP;for(let i=0;i<row.length;i++){if(row.charCodeAt(i)===49){const p=proj(LON0+i*STEP,lat);if(p[0]<-4||p[0]>W+4||p[1]<-4||p[1]>H+4)continue;cx.moveTo(p[0]+r,p[1]);cx.arc(p[0],p[1],r,0,6.283);}}}
+  cx.fill();
+  const ph=reduce?.5:((now||0)%1700)/1700;
+  for(const k in HUBS){const h=HUBS[k],p=proj(h.lon,h.lat),st=hubState(k),hot=st.u||st.d;
+    cx.fillStyle="#0a0a0b";cx.beginPath();cx.arc(p[0],p[1],r+3.2,0,6.283);cx.fill();
+    if(hot){cx.strokeStyle="rgba(255,59,48,"+(reduce?.6:(1-ph)*.8)+")";cx.lineWidth=1.5;cx.beginPath();cx.arc(p[0],p[1],5+(reduce?5:ph*(st.d?13:9)),0,6.283);cx.stroke();}
+    if(st.d){const f=Math.max(0,(S.pending.due-S.t)/TIMEOUT);cx.strokeStyle="#ff3b30";cx.lineWidth=2;cx.beginPath();cx.arc(p[0],p[1],9,-1.5708,-1.5708+6.283*f);cx.stroke();}
+    cx.fillStyle=hot?"#ff3b30":"#ffffff";cx.beginPath();cx.arc(p[0],p[1],hot?4.2:3.2,0,6.283);cx.fill();
+    if(S.sel===k){cx.strokeStyle="#fff";cx.lineWidth=1;cx.beginPath();cx.arc(p[0],p[1],13,0,6.283);cx.stroke();}
+    cx.font="500 10px 'Geist Mono',ui-monospace,monospace";cx.textAlign=h.al;cx.textBaseline="middle";
+    const label=(h.s||h.n).toUpperCase(),tx=p[0]+h.lx,ty=p[1]+h.ly;
+    cx.lineWidth=3;cx.strokeStyle="#0a0a0b";cx.strokeText(label,tx,ty);cx.fillStyle=hot||S.sel===k?"#fff":"#a0a09b";cx.fillText(label,tx,ty);
+  }
+}
+let drag=null;
+cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,px:V.px,py:V.py,m:0};cv.setPointerCapture(e.pointerId);cv.style.cursor="grabbing";});
+cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m=Math.max(drag.m,Math.abs(dx)+Math.abs(dy));V.px=drag.px+dx;V.py=drag.py+dy;clampView();});
+cv.addEventListener("pointerup",e=>{cv.style.cursor="grab";if(drag&&drag.m<6){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=18;for(const k in HUBS){const p=proj(HUBS[k].lon,HUBS[k].lat),d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=k;}}if(best)pick(best);}drag=null;});
+function zoomBy(f,x,y){const z=Math.max(1,Math.min(5,V.z*f)),k=z/V.z;x=x==null?W/2:x;y=y==null?H/2:y;V.px=(V.px+W/2-x)*k-(W/2-x);V.py=(V.py+H/2+18-y)*k-(H/2+18-y);V.z=z;clampView();}
+cv.addEventListener("wheel",e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomBy(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top);},{passive:false});
+cv.addEventListener("keydown",e=>{const d={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];if(d){V.px+=d[0];V.py+=d[1];clampView();e.preventDefault();}});
+$("zin").onclick=()=>zoomBy(1.4);$("zout").onclick=()=>zoomBy(1/1.4);$("zfit").onclick=()=>{V={z:1,px:0,py:0};};
+
+/* ---------- news ---------- */
+function esc(s){return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));}
+function publish(city,ch,st,text,dec){S.feed.unshift({id:++S.id,city,ch,st,text,t:S.t,read:false,dec:!!dec});renderFeed();if(S.sel===city)renderHub();}
+function renderFeed(){const L=$("feedlist"),items=S.feed.filter(f=>S.filter==="A"||f.ch===S.filter||f.dec);
+  if(!items.length){L.innerHTML='<li class="empty">No news yet.</li>';return;}
+  L.innerHTML=items.slice(0,80).map(f=>'<li data-c="'+f.city+'" class="'+(f.dec?"dec ":"")+(f.read?"":"unread")+'" tabindex="0"><div class="meta mono"><span>'+dateStr(f.t)+'</span><span>'+esc(HUBS[f.city].s||HUBS[f.city].n)+'</span><span>'+(f.dec?"Decision":CH[f.ch]+(f.st?" · "+f.st:""))+'</span></div><div class="txt">'+esc(f.text)+'</div></li>').join("");}
+$("feedlist").addEventListener("click",e=>{const li=e.target.closest("li[data-c]");if(li)pick(li.dataset.c);});
+$("feedlist").addEventListener("keydown",e=>{if(e.key==="Enter"){const li=e.target.closest("li[data-c]");if(li)pick(li.dataset.c);}});
+document.querySelectorAll(".chips button").forEach(b=>b.onclick=()=>{S.filter=b.dataset.f;document.querySelectorAll(".chips button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderFeed();});
+function pick(k){S.sel=k;if(S.pending&&S.pending.city===k&&!S.ended){openDecision();}S.feed.forEach(f=>{if(f.city===k&&!f.dec)f.read=true;});renderFeed();renderHub();}
+function renderHub(){const k=S.sel;if(!k)return;const h=HUBS[k],it=S.feed.filter(f=>f.city===k&&!f.dec),g=it.find(f=>f.ch==="G"),c=it.find(f=>f.ch==="C");
+  $("hub").innerHTML='<span class="mono">Hub · '+Math.abs(h.lat).toFixed(2)+(h.lat>=0?"N ":"S ")+Math.abs(h.lon).toFixed(2)+(h.lon>=0?"E":"W")+'</span><h3>'+esc(h.n)+'</h3><p>'+esc(h.role)+'</p>'+
+  '<div class="blk"><span class="mono">Government stance</span><p>'+(g?(g.st?'<b style="color:var(--text);font-weight:500">'+g.st+'.</b> ':"")+esc(g.text):"No statement yet.")+'</p></div>'+
+  '<div class="blk"><span class="mono">Latest corporate update</span><p>'+(c?esc(c.text):"Nothing reported.")+'</p></div>'+
+  '<div class="blk"><span class="mono">Recent news here</span>'+(it.length?'<ul>'+it.slice(0,6).map(f=>'<li><span class="mono">'+dateStr(f.t)+'</span><br>'+esc(f.text)+'</li>').join("")+'</ul>':'<p>Quiet so far.</p>')+'</div>';}
+
+/* ---------- decisions ---------- */
+function briefFor(s){if(s.id!=="4")return s.brief;const last=S.record.length?S.record[S.record.length-1].corner:"N";const tail={F:"The labs have already offered to run it.",S:"The agency is demanding the controls.",N:"Nobody is answering the phone."}[last];return s.brief.split(". ").slice(0,2).join(". ")+". "+tail;}
+function spawn(){const s=BY[S.cur];S.pending={s,city:CODE[s.city],due:S.t+TIMEOUT};publish(S.pending.city,"W","","Decision required: "+s.title+".",true);S.playing=false;S.sel=S.pending.city;renderHub();openDecision();ui();}
+function openDecision(){const p=S.pending;if(!p)return;const s=p.s;$("mKick").textContent="Decision "+s.layer+" of 8 · "+s.city+" · "+dateStr(YEARS[s.layer-1]);$("mTitle").textContent=s.title;$("mBrief").textContent=briefFor(s);
+  $("mOrders").innerHTML=s.orders.map((o,i)=>'<button class="order" data-i="'+i+'"><span class="k">'+(i+1)+'</span><b>'+esc(o[0])+'</b><span class="d">'+esc(o[3])+'</span></button>').join("");
+  S.wasPlaying=false;$("modal").classList.add("on");countText();const b=$("mOrders").querySelector("button");if(b)b.focus();}
+function countText(){if(S.pending)$("mCount").textContent="Lapses in "+Math.max(0,Math.ceil((S.pending.due-S.t)*12))+" months if unsigned";}
+$("mOrders").addEventListener("click",e=>{const b=e.target.closest(".order");if(b)sign(+b.dataset.i);});
+$("later").onclick=()=>{$("modal").classList.remove("on");S.playing=true;ui();};
+function advance(o,entry){S.pts[o[1]]++;S.record.push(entry);S.cur=o[4];S.layer++;S.pending=null;$("modal").classList.remove("on");renderRecord();ui();}
+function sign(i){const p=S.pending;if(!p)return;const s=p.s,o=s.orders[i],ns=NEWS.orders[s.id][i];if(o[2])S.cuts.push(o[1]);
+  S.feed.forEach(f=>{if(f.dec)f.read=true;});
+  ns.forEach((n,j)=>S.queue.push({at:S.t+.07+j*.22,n}));
+  advance(o,{t:S.t,city:p.city,label:o[0],corner:o[1],cut:o[2],cost:ns[0][3],title:s.title});S.playing=true;ui();}
+function lapse(){const p=S.pending,s=p.s,o=s.orders[2],n=NEWS.inaction[s.id];if(s.layer===6)S.l6=true;S.feed.forEach(f=>{if(f.dec)f.read=true;});
+  advance(o,{t:S.t,city:p.city,label:"The council did not act",corner:"N",cut:false,none:true,cost:n[1],title:s.title});publish(n[0],"W","",n[1]);}
+function renderRecord(){$("stamps").innerHTML=S.record.map(r=>'<div class="stamp'+(r.none?" none":"")+'"><span class="mono">'+dateStr(r.t)+" · "+esc(HUBS[r.city].s||HUBS[r.city].n)+'</span><b title="'+esc(r.label)+'">'+esc(r.label)+'</b></div>').join("");$("stamps").scrollLeft=1e5;}
+function leader(){const p=S.pts,m=Math.max(p.F,p.S,p.N),c=["F","S","N"].filter(k=>p[k]===m);return c[Math.floor(Math.random()*c.length)];}
+function ambient(){const k=leader(),pool=NEWS.ambient[k],n=pool[S.used[k]++%pool.length];publish(n[0],n[1],"",n[2]);}
+
+/* ---------- ending ---------- */
+function outcome(){const f=S.pts.F,s=S.pts.S,n=S.pts.N;
+  if(S.l6||n>=5||(n===4&&f===2))return"The Drift";
+  if(f>=5||(f===4&&s===2))return"The Compact";
+  if(s>=5||(s===4&&f===2))return"The Ministry";
+  if(Math.min(f,s,n)<=1)return"The Standoff";
+  if(!S.cuts.length&&!S.record.some(r=>r.none))return"The Line Held";
+  if(!S.cuts.length)return"The Drift";
+  return{F:"The Compact",S:"The Ministry",N:"The Drift"}[S.cuts[S.cuts.length-1]];}
+let rp=null;
+function finish(){S.ended=true;S.playing=false;S.t=END;$("modal").classList.remove("on");ui();const name=outcome(),e=NEWS.endings[name];
+  $("replay").innerHTML="";$("verdict").classList.remove("on");$("skipRow").style.display="";$("ending").classList.add("on");
+  $("eName").textContent="Ending · "+name;$("eOpen").textContent=e[0];$("eBody").textContent=e[1];$("eVerdict").textContent=e[2];
+  $("eSplit").textContent="Firms "+S.pts.F+" · State "+S.pts.S+" · No one "+S.pts.N+" · Shortcuts taken "+S.cuts.length;
+  let i=0;const step=()=>{if(i>=S.record.length){reveal();return;}const r=S.record[i++],li=document.createElement("li");if(r.cut)li.className="cut";
+    li.innerHTML='<span class="mono">'+dateStr(r.t)+" · "+esc(HUBS[r.city].n)+" · "+esc(r.title)+(r.cut?' · <span class="red">the line was crossed here</span>':"")+'</span><b>'+esc(r.label)+'</b><span class="c">'+esc(r.cost)+'</span>';
+    $("replay").appendChild(li);S.sel=r.city;li.scrollIntoView({block:"nearest"});rp=setTimeout(step,reduce?0:2300);};
+  step();}
+function reveal(){clearTimeout(rp);if($("replay").children.length<S.record.length){$("replay").innerHTML="";S.record.forEach(r=>{const li=document.createElement("li");if(r.cut)li.className="cut";li.innerHTML='<span class="mono">'+dateStr(r.t)+" · "+esc(HUBS[r.city].n)+" · "+esc(r.title)+(r.cut?' · <span class="red">the line was crossed here</span>':"")+'</span><b>'+esc(r.label)+'</b><span class="c">'+esc(r.cost)+'</span>';$("replay").appendChild(li);});}
+  $("skipRow").style.display="none";$("verdict").classList.add("on");$("again").focus();$("verdict").scrollIntoView({block:"nearest"});}
+$("skip").onclick=reveal;
+$("again").onclick=()=>{clearTimeout(rp);$("ending").classList.remove("on");fresh();V={z:1,px:0,py:0};renderFeed();renderRecord();$("stamps").innerHTML='<span class="mono" style="color:var(--dim)">No orders signed.</span>';$("hub").innerHTML='<span class="mono">Hub</span><p>Select a hub on the map to see its government stance, corporate activity and recent news.</p>';begin();};
+
+/* ---------- clock and loop ---------- */
+const sp=$("speeds");for(let i=0;i<5;i++){const b=document.createElement("button");b.setAttribute("aria-label","Speed "+(i+1));b.onclick=()=>{S.speed=i;if(!modalOpen()&&S.started&&!S.ended)S.playing=true;ui();};sp.appendChild(b);}
+YEARS.forEach(y=>{const t=document.createElement("s");t.style.left=(y/END*100)+"%";$("bar").appendChild(t);});
+function modalOpen(){return $("modal").classList.contains("on");}
+$("play").onclick=()=>{if(!S.started||S.ended||modalOpen())return;S.playing=!S.playing;ui();};
+function ui(){$("date").textContent=dateStr(Math.min(S.t,END));$("bar").firstElementChild.style.width=(Math.min(S.t,END)/END*100)+"%";
+  $("play").innerHTML=S.playing?"&#10074;&#10074;":"&#9654;";[...sp.children].forEach((b,i)=>b.classList.toggle("on",i<=S.speed));
+  $("status").textContent=S.ended?"Mandate ended":S.pending?(S.playing?"Decision pending":"Awaiting your order"):S.playing?"Running":"Paused";
+  for(const k of["F","S","N"]){$("g"+k).style.width=(S.pts[k]/8*100)+"%";$("n"+k).textContent=S.pts[k];}}
+function tick(dt){if(!S.started||S.ended)return;
+  if(!S.pending&&S.layer<8&&S.t>=YEARS[S.layer]){spawn();return;}
+  if(!S.playing||modalOpen())return;
+  S.t+=dt*RATES[S.speed];
+  while(S.queue.length&&S.queue[0].at<=S.t){const q=S.queue.shift().n;publish(q[0],q[1],q[2],q[3]);}
+  if(S.pending){countText();if(S.t>=S.pending.due)lapse();}
+  if(S.t>=S.amb&&S.t<END-.3){if(!S.pending)ambient();S.amb=S.t+.45+Math.random()*.25;}
+  if(S.t>=END){finish();return;}
+  ui();}
+let last=0;function frame(now){const dt=Math.min(.1,(now-last)/1000||0);last=now;tick(dt);draw(now);requestAnimationFrame(frame);}
+function begin(){S.started=true;ui();}
+$("start").onclick=()=>{$("boot").classList.remove("on");begin();};
+addEventListener("keydown",e=>{if(modalOpen()){if(e.key>="1"&&e.key<="3"){sign(+e.key-1);e.preventDefault();}else if(e.key==="Escape"){$("later").click();}return;}
+  if($("boot").classList.contains("on")||S.ended)return;
+  if(e.key===" "&&e.target===document.body||e.key===" "&&e.target===cv){$("play").click();e.preventDefault();}
+  if(e.key==="+"||e.key==="=")zoomBy(1.3);if(e.key==="-")zoomBy(1/1.3);});
+addEventListener("resize",()=>{size();clampView();});
+size();ui();requestAnimationFrame(frame);
+window.__wd={get S(){return S;},sign,tick,outcome,finish};
+</script>
+</body>
+</html>
